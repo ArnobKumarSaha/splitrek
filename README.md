@@ -22,6 +22,16 @@ Scan the QR code with [Expo Go](https://expo.dev/go) on Android. Press `w` for a
 | `core/` | Money, splits, exchange rates, balances, settlement. Pure TypeScript with no UI |
 | `mobile/` | The Expo / React Native app |
 
+## Quick entry
+
+Type a short note on the trip page and the expense form fills itself in:
+
+    Breakfast Ana 650
+    Taxi Ana 500 Ben 150 yesterday
+    Dinner Ana 20 USD for Ben, Cara
+
+Anything unclear is pointed out for you to check. Nothing is saved until you press Save.
+
 ## How balances work
 
 Every entry records who put value in and who received it:

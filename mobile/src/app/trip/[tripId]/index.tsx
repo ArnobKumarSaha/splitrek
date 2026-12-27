@@ -10,6 +10,7 @@ import { BalanceSummary } from '@/features/trip/BalanceSummary';
 import { EmptyState } from '@/features/trip/EmptyState';
 import { EntryList } from '@/features/trip/EntryList';
 import { ProblemsCard } from '@/features/trip/ProblemsCard';
+import { QuickEntryBar } from '@/features/trip/QuickEntryBar';
 import { TripHeaderActions } from '@/features/trip/TripHeaderActions';
 import { TripNotFound } from '@/features/trip/TripNotFound';
 import { useTrip } from '@/store/tripStore';
@@ -25,6 +26,7 @@ export default function TripScreen() {
   return (
     <Screen footer={<AddEntryBar tripId={tripId} />}>
       <Stack.Screen options={{ title: trip.name, headerRight: () => <TripHeaderActions tripId={tripId} /> }} />
+      {people.length > 0 ? <QuickEntryBar tripId={tripId} example={people[0]?.name} /> : null}
       {entries.length === 0 ? (
         <EmptyState icon="receipt" title="Add your first expense">
           <AvatarStack people={people} />

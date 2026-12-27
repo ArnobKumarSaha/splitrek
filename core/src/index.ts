@@ -5,3 +5,4 @@ export * from './ledger.ts';
 export * from './settle.ts';
 export * from './events.ts';
 export * from './groupCash.ts';
+export * from './quickEntry.ts';

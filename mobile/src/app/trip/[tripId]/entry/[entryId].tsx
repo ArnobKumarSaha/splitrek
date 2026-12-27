@@ -7,14 +7,14 @@ import { EntryForm } from '@/features/entry/EntryForm';
 import { kindOptions } from '@/features/entry/kinds';
 import { useTrip } from '@/store/tripStore';
 
-type Params = { tripId: string; entryId: string; kind?: string; handover?: string; to?: string; date?: string };
+type Params = { tripId: string; entryId: string; kind?: string; handover?: string; to?: string; date?: string; quick?: string };
 
 export default function EntryScreen() {
   const params = useLocalSearchParams<Params>();
   return <EntryLoader key={`${params.tripId}/${params.entryId}`} {...params} />;
 }
 
-function EntryLoader({ tripId, entryId, kind, handover, to, date }: Params) {
+function EntryLoader({ tripId, entryId, kind, handover, to, date, quick }: Params) {
   const state = useTrip(tripId);
   // Kept from the first render, so deleting the entry does not swap the form out before the screen closes.
   const [original] = useState<Entry | undefined>(() => state?.entries.find((entry) => entry.id === entryId));
@@ -42,7 +42,7 @@ function EntryLoader({ tripId, entryId, kind, handover, to, date }: Params) {
       entries={state.entries}
       original={original}
       initialKind={initialKind}
-      start={{ isHandover: handover === '1', to: state.people.find((person) => person.id === to)?.id, date }}
+      start={{ isHandover: handover === '1', to: state.people.find((person) => person.id === to)?.id, date, quick }}
       onDone={leave}
     />
   );

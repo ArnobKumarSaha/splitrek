@@ -8,7 +8,7 @@ Public repo: never commit real names or spending data. Contribution rules are in
 - Bundle check, as in CI: `cd mobile && npx expo export --platform android --output-dir dist`
 
 ## Structure
-- `core/src/`: types, money, validation, ledger, group cash, settlement, event reduction. No UI, storage or network.
+- `core/src/`: types, money, validation, ledger, group cash, settlement, event reduction, quick entry. No UI, storage or network.
 - `core/test/`: Node test runner. `fixtures/islandTrip.json` is a real trip, anonymised, checked against its hand-settled sheet.
 - `mobile/src/app/`: Expo Router; every file is a screen or a layout
 - `mobile/src/features/`: `entry` (forms, draft to entry), `trip` (trip page, settings), `balances` (settle up, statements), `backup` (JSON backup, CSV/XLSX export, import)
@@ -38,7 +38,8 @@ Public repo: never commit real names or spending data. Contribution rules are in
 - Built: subsets; exact, weighted and itemized splits; several payers in mixed currencies (exact and itemized need one currency); refunds; handovers; exchanges with several givers and receivers; own exchange rates; personal spending (an expense split to its payer only: counts as spent, not as debt); "needs info" flag for unknown splits; settling in home currency.
 - Group cash: a few people bring money, one or two hold and spend it, at different times. Core has `pool` entries, holdings per person and shortfalls (a missing collection or handover). Screens: collect cash, hand over, the group cash page and count cash.
 - Unlogged cash: some spending is never written down, so a holder can count their cash. Count cash logs the gap as a normal expense; core has no count entry.
-- Not built: quick-entry line for terse notes ("Breakfast Ana 650"), sync between phones, reports by day, category or person beyond the current totals.
+- Quick entry: `parseQuickEntry` in core reads notes such as "Breakfast Ana 650 for Ben" and prefills the expense form. It reports what is unclear and never guesses or saves.
+- Not built: sync between phones, reports by day, category or person beyond the current totals.
 
 ## UI rules
 - Digits use `NumberField` (`whole` for integers). Build from `components/ui.tsx` and `useTheme()` colours; no hard-coded colours.

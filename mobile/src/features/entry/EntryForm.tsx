@@ -26,6 +26,8 @@ import { OptionGrid } from './OptionGrid';
 import type { CashFor } from './PaymentRows';
 import { feeExpenses, latestHolders } from './poolDraft';
 import { PoolFields } from './PoolFields';
+import { quickDraft, readQuickEntry } from './quickEntry';
+import { QuickEntryIssues } from './QuickEntryIssues';
 import { Section } from './Section';
 import { SpendingFields } from './SpendingFields';
 import { TransferFields } from './TransferFields';
@@ -53,6 +55,8 @@ export interface EntryStart {
   isHandover?: boolean;
   to?: Id;
   date?: string;
+  /** A short note such as "Breakfast Ana 650". */
+  quick?: string;
 }
 
 function startDraft(draft: Draft, { isHandover, to, date }: EntryStart, holdings: Holding[]): Draft {
@@ -74,11 +78,14 @@ export function EntryForm({ trip, people, entries, original, initialKind, start 
   const suggestions = suggestCurrencies(trip, entries);
   const otherEntries = entries.filter((entry) => entry.id !== identity.id);
   const { holdings } = computeGroupCash(people, otherEntries);
-  const [ownDraft, setDraft] = useState(() =>
-    original
-      ? entryToDraft(original, trip, people)
-      : startDraft(newDraft(initialKind, trip, people, suggestions, localToday()), start, holdings),
+  const [quick] = useState(() =>
+    start.quick && !original ? readQuickEntry(start.quick, trip, people, suggestions) : undefined,
   );
+  const [ownDraft, setDraft] = useState(() => {
+    if (original) return entryToDraft(original, trip, people);
+    const empty = newDraft(initialKind, trip, people, suggestions, localToday());
+    return quick ? quickDraft(empty, quick) : startDraft(empty, start, holdings);
+  });
   const draft = withDefaults(ownDraft, holdings, latestHolders(otherEntries, people));
   const [showErrors, setShowErrors] = useState(false);
   const { submit, isBusy, failure } = useSubmit(onDone);
@@ -141,6 +148,7 @@ export function EntryForm({ trip, people, entries, original, initialKind, start 
           </Txt>
         </View>
       )}
+      {quick ? <QuickEntryIssues issues={quick.issues} /> : null}
       {draft.kind === 'exchange' ? (
         <ExchangeFields
           draft={draft}
