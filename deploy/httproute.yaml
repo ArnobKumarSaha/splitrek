@@ -1,0 +1,32 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: splitrek
+  namespace: ace
+spec:
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: ace
+      namespace: ace
+      sectionName: https
+  hostnames:
+    - ops.appscode.dev
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /trip
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /
+      backendRefs:
+        - group: ""
+          kind: Service
+          name: splitrek
+          namespace: dev
+          port: 80
+          weight: 1

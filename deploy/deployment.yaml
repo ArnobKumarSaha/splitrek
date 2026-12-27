@@ -1,0 +1,67 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: splitrek
+  namespace: dev
+spec:
+  replicas: 1
+  # Two servers must never open the same SQLite file.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: splitrek
+  template:
+    metadata:
+      labels:
+        app: splitrek
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: splitrek
+          image: ghcr.io/arnobkumarsaha/splitrek-server:38bc47b
+          ports:
+            - containerPort: 8080
+          env:
+            - name: SPLITREK_PROXY_HOPS
+              value: "1"
+            # The load balancer hides client addresses, so all phones share this limit.
+            - name: SPLITREK_REQUESTS_PER_MINUTE
+              value: "3000"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: splitrek-data
