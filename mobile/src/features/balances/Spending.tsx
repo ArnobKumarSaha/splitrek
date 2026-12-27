@@ -1,6 +1,7 @@
+import { router } from 'expo-router';
 import { View } from 'react-native';
 
-import { Card, Txt } from '@/components/ui';
+import { Button, Card, Txt } from '@/components/ui';
 import { space } from '@/theme';
 
 import { ShareBar } from './Bars';
@@ -37,6 +38,12 @@ export function Spending({ balances: { trip, people, ledger } }: { balances: Tri
           </PersonRow>
         );
       })}
+      <Button
+        label="See trip report"
+        icon="bar-chart"
+        kind="secondary"
+        onPress={() => router.push({ pathname: '/trip/[tripId]/report', params: { tripId: trip.id } })}
+      />
     </Card>
   );
 }

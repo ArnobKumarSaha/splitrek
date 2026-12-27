@@ -45,6 +45,10 @@ Anything unclear is pointed out for you to check. Nothing is saved until you pre
 
 **Settle up > Share who pays whom** sends the payments to any chat as text or as an image, so friends can see what they owe without the app.
 
+## Trip report
+
+**Settle up > See trip report** shows where the money went, by category, by day and by person.
+
 ## How balances work
 
 Every entry records who put value in and who received it:

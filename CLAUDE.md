@@ -6,15 +6,14 @@ Public repo: never commit real names or spending data. Contribution rules are in
 - `npm install`, `npm start` (Expo Go QR code; `w` for a browser preview)
 - `npm run typecheck` (both workspaces), `npm test` (core only; mobile has no tests, and no linter is set up)
 - Bundle check, as in CI: `cd mobile && npx expo export --platform android --output-dir dist`
-
 - Server, in `server/`: `go build ./... && go vet ./... && go test -race ./...`; run with `go run . -addr 127.0.0.1:8080 -db <file>`
 - `EXPO_PUBLIC_SYNC_URL` sets the app's default sync server at build time; without it people type an address
 
 ## Structure
-- `core/src/`: types, money, validation, ledger, group cash, settlement, event reduction, quick entry, merging synced events. No UI, storage or network.
+- `core/src/`: types, money, validation, ledger, group cash, settlement, report, event reduction, quick entry, merging synced events. No UI, storage or network.
 - `core/test/`: Node test runner. `fixtures/islandTrip.json` is a real trip, anonymised, checked against its hand-settled sheet.
 - `mobile/src/app/`: Expo Router; every file is a screen or a layout
-- `mobile/src/features/`: `entry` (forms, draft to entry), `trip` (trip page, settings), `balances` (settle up, statements), `backup` (JSON backup, CSV/XLSX export, import), `sync` (share a trip, join, conflicts)
+- `mobile/src/features/`: `entry` (forms, draft to entry), `trip` (trip page, settings), `balances` (settle up, statements), `report` (spending by category, day and person), `backup` (JSON backup, CSV/XLSX export, import), `sync` (share a trip, join, conflicts)
 - `mobile/src/store/`: SQLite event log, sync, theme preference. `components/`: shared UI. `lib/`: icons, market rates, sync API and encryption. `theme.ts`: colours, spacing.
 - Expo APIs change every SDK: look them up as `mobile/AGENTS.md` describes before using one.
 
@@ -48,7 +47,7 @@ Public repo: never commit real names or spending data. Contribution rules are in
 - Quick entry: `parseQuickEntry` in core reads notes such as "Breakfast Ana 650 for Ben" and prefills the expense form. It reports what is unclear and never guesses or saves.
 - Share result: `balances/resultText.ts` and `ResultCard` send who pays whom as text or an image. Both use the payments from `tripBalances`, so nothing is shared while problems remain. Images need the phone app.
 - Sync: anyone with the link can read and edit; removing one person is not possible yet.
-- Not built: reports by day, category or person beyond the current totals.
+- Report: `computeReport` sums ledger shares by category, day and person, so every breakdown adds up to `totalSpent`.
 
 ## UI rules
 - Digits use `NumberField` (`whole` for integers). Build from `components/ui.tsx` and `useTheme()` colours; no hard-coded colours.
