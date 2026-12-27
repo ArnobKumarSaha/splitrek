@@ -245,3 +245,9 @@ export function useTrips(): TripState[] {
 export function useTrip(tripId: Id): TripState | undefined {
   return useSyncExternalStore(subscribeToTrips, getStates).get(tripId);
 }
+
+const noEvents: TripEvent[] = [];
+
+export function useEvents(tripId: Id): TripEvent[] {
+  return useSyncExternalStore(subscribeToTrips, () => eventsByTrip.get(tripId) ?? noEvents);
+}

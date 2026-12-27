@@ -49,6 +49,10 @@ Anything unclear is pointed out for you to check. Nothing is saved until you pre
 
 **Settle up > See trip report** shows where the money went, by category, by day and by person.
 
+## Search and undo
+
+Search a trip by text, person, category, type or date. Deleted entries are kept, and one tap restores them.
+
 ## How balances work
 
 Every entry records who put value in and who received it:

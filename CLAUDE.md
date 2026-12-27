@@ -10,10 +10,10 @@ Public repo: never commit real names or spending data. Contribution rules are in
 - `EXPO_PUBLIC_SYNC_URL` sets the app's default sync server at build time; without it people type an address
 
 ## Structure
-- `core/src/`: types, money, validation, ledger, group cash, settlement, report, event reduction, quick entry, merging synced events. No UI, storage or network.
+- `core/src/`: types, money, validation, ledger, group cash, settlement, report, event reduction, quick entry, merging synced events, search, deleted entries. No UI, storage or network.
 - `core/test/`: Node test runner. `fixtures/islandTrip.json` is a real trip, anonymised, checked against its hand-settled sheet.
 - `mobile/src/app/`: Expo Router; every file is a screen or a layout
-- `mobile/src/features/`: `entry` (forms, draft to entry), `trip` (trip page, settings), `balances` (settle up, statements), `report` (spending by category, day and person), `backup` (JSON backup, CSV/XLSX export, import), `sync` (share a trip, join, conflicts)
+- `mobile/src/features/`: `entry` (forms, draft to entry), `trip` (trip page, settings), `balances` (settle up, statements), `report` (spending by category, day and person), `backup` (JSON backup, CSV/XLSX export, import), `sync` (share a trip, join, conflicts), `search` (search and filters, deleted entries)
 - `mobile/src/store/`: SQLite event log, sync, theme preference. `components/`: shared UI. `lib/`: icons, market rates, sync API and encryption. `theme.ts`: colours, spacing.
 - Expo APIs change every SDK: look them up as `mobile/AGENTS.md` describes before using one.
 
@@ -28,7 +28,8 @@ Public repo: never commit real names or spending data. Contribution rules are in
 - `isGroupCash`, `fromGroupCash`, `toGroupCash` only move who holds cash, never who owes whom.
 - `held` is the group cash a person still has. Show `net + held` during a trip; settle with `net`.
 - Invalid or unconvertible entries go to `ledger.problems` and stay out of every total. Suggest no payments until it is empty.
-- Storage is append-only events. Edit through `tripStore`, never by updating rows; a delete is an event with `data: null`. `basedOn` detects conflicts; order is `seq`, `at`, `id`.
+- Storage is append-only events. Edit through `tripStore`, never by updating rows; a delete is an event with `data: null`, and a restore is a new event with the old data. `basedOn` detects conflicts; order is `seq`, `at`, `id`.
+- Restore through `planRestore`: it catches removed people, and fixed rates or `tripAmount` from an earlier trip currency.
 - An event gets its `seq` only from a download, in the transaction that moves the room's cursor. Until then it counts as not uploaded.
 - `basedOn` is the version the user saw, not the newest one: take `versionOf` when an edit starts and pass it as `seen`. Changes built from stored data run inside `commit(() => ...)`. Only an event with `seenConflict` ends a conflict.
 - Events are encrypted on the phone. The room secret stays in the join link and the `rooms` table: never in logs, backups or server requests.
@@ -56,6 +57,7 @@ Public repo: never commit real names or spending data. Contribution rules are in
 - Keep it working in Expo Go. No Firebase, Play Services or other proprietary SDKs: F-Droid rejects them.
 
 ## Gotchas
+- React Compiler is on: read history in components with `useEvents`; a `getEvents` call there can stay stale.
 - Node runs core's TypeScript directly: use `.ts` import extensions, and no enums or constructor parameter properties.
 - `mobile/ios` and `mobile/android` are generated and ignored; configure native behaviour in `app.json`.
 - Rates are quoted in the trip currency, so settings lock that currency after the first entry and clear rates when it changes.

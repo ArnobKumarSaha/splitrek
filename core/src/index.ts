@@ -9,3 +9,5 @@ export * from './quickEntry.ts';
 export * from './sync.ts';
 export * from './roomLink.ts';
 export * from './report.ts';
+export * from './history.ts';
+export * from './search.ts';
