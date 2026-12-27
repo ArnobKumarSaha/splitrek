@@ -1,4 +1,3 @@
-import { rateToNumber } from '@splitrek/core';
 import type { RateSource } from '@splitrek/core';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -10,6 +9,7 @@ import { space } from '@/theme';
 import { AllSettled } from './AllSettled';
 import { Notice } from './Notice';
 import { PaymentCard } from './PaymentCard';
+import { paymentsHeading, rateText } from './resultText';
 import type { PlannedPayment, TripBalances } from './settlement';
 import { nameLookup } from './wording';
 
@@ -30,7 +30,7 @@ export function SettleUp({ balances, hasEntries }: { balances: TripBalances; has
   return (
     <View style={{ gap: space.md }}>
       <Txt variant="heading">
-        {payments.length === 1 ? '1 payment settles everything' : `${payments.length} payments settle everything`}
+        {paymentsHeading(payments.length)}
       </Txt>
       {isMissingSettlementRate ? (
         <Notice
@@ -62,9 +62,14 @@ export function SettleUp({ balances, hasEntries }: { balances: TripBalances; has
       })}
       {settlementRate ? (
         <Txt variant="small" color="muted" align="center">
-          {`1 ${trip.settlementCurrency} = ${Number(rateToNumber(settlementRate.rate).toPrecision(6))} ${trip.currency} (${sourceTexts[settlementRate.source]})`}
+          {`${rateText(balances)} (${sourceTexts[settlementRate.source]})`}
         </Txt>
       ) : null}
+      <Button
+        label="Share who pays whom"
+        icon="share-social-outline"
+        onPress={() => router.push({ pathname: '/trip/[tripId]/share', params: { tripId: trip.id } })}
+      />
     </View>
   );
 }

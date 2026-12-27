@@ -1,3 +1,4 @@
+import { createContext, use } from 'react';
 import { useColorScheme } from 'react-native';
 
 import { useThemePreference } from '@/store/themeStore';
@@ -39,9 +40,14 @@ const light: Theme = {
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24 } as const;
 export const radius = { md: 12, lg: 16, pill: 999 } as const;
 
+/** Fixes the look of everything inside it, whatever the user prefers. */
+export const FixedLook = createContext<'dark' | 'light' | undefined>(undefined);
+
 export function useIsDark(): boolean {
+  const fixed = use(FixedLook);
   const preference = useThemePreference();
   const system = useColorScheme();
+  if (fixed) return fixed === 'dark';
   return preference === 'system' ? system !== 'light' : preference === 'dark';
 }
 

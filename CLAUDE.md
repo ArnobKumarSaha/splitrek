@@ -39,6 +39,7 @@ Public repo: never commit real names or spending data. Contribution rules are in
 - Group cash: a few people bring money, one or two hold and spend it, at different times. Core has `pool` entries, holdings per person and shortfalls (a missing collection or handover). Screens: collect cash, hand over, the group cash page and count cash.
 - Unlogged cash: some spending is never written down, so a holder can count their cash. Count cash logs the gap as a normal expense; core has no count entry.
 - Quick entry: `parseQuickEntry` in core reads notes such as "Breakfast Ana 650 for Ben" and prefills the expense form. It reports what is unclear and never guesses or saves.
+- Share result: `balances/resultText.ts` and `ResultCard` send who pays whom as text or an image. Both use the payments from `tripBalances`, so nothing is shared while problems remain. Images need the phone app.
 - Not built: sync between phones, reports by day, category or person beyond the current totals.
 
 ## UI rules

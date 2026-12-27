@@ -32,6 +32,10 @@ Type a short note on the trip page and the expense form fills itself in:
 
 Anything unclear is pointed out for you to check. Nothing is saved until you press Save.
 
+## Share the result
+
+**Settle up > Share who pays whom** sends the payments to any chat as text or as an image, so friends can see what they owe without the app.
+
 ## How balances work
 
 Every entry records who put value in and who received it:
