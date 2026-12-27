@@ -6,7 +6,7 @@ import { View } from 'react-native';
 
 import { Button, Field, Screen, Txt } from '@/components/ui';
 import { isCashInUse } from '@/features/cash/cash';
-import { newId, removeEntry, saveEntries } from '@/store/tripStore';
+import { newId, removeEntry, saveEntries, versionOf } from '@/store/tripStore';
 import { space } from '@/theme';
 
 import { CategoryPicker } from './CategoryPicker';
@@ -75,6 +75,7 @@ function startDraft(draft: Draft, { isHandover, to, date }: EntryStart, holdings
 
 export function EntryForm({ trip, people, entries, original, initialKind, start = {}, onDone }: EntryFormProps) {
   const [identity] = useState(() => original ?? { id: newId(), tripId: trip.id, createdAt: Date.now() });
+  const [seen] = useState(() => versionOf(trip.id, identity.id));
   const suggestions = suggestCurrencies(trip, entries);
   const otherEntries = entries.filter((entry) => entry.id !== identity.id);
   const { holdings } = computeGroupCash(people, otherEntries);
@@ -116,7 +117,7 @@ export function EntryForm({ trip, people, entries, original, initialKind, start 
       return;
     }
     const fees = entry.kind === 'pool' && !original ? feeExpenses(draft.pool, entry, people, newId) : [];
-    void submit('Could not save', () => saveEntries([entry, ...fees]));
+    void submit('Could not save', () => saveEntries([entry, ...fees], { [entry.id]: seen }));
   };
 
   const footer = (
@@ -220,7 +221,7 @@ export function EntryForm({ trip, people, entries, original, initialKind, start 
         <DeleteEntry
           noun={text.noun}
           disabled={isBusy}
-          onDelete={() => void submit('Could not delete', () => removeEntry(original))}
+          onDelete={() => void submit('Could not delete', () => removeEntry(original, seen))}
         />
       ) : null}
     </Screen>

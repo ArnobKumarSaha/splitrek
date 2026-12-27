@@ -4,6 +4,8 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import { Screen, Txt } from '@/components/ui';
 import { isCashInUse } from '@/features/cash/cash';
 import { CashCard } from '@/features/cash/CashCard';
+import { ConflictsCard } from '@/features/sync/ConflictsCard';
+import { SyncLine } from '@/features/sync/SyncLine';
 import { AddEntryBar } from '@/features/trip/AddEntryBar';
 import { AvatarStack } from '@/features/trip/AvatarStack';
 import { BalanceSummary } from '@/features/trip/BalanceSummary';
@@ -26,6 +28,8 @@ export default function TripScreen() {
   return (
     <Screen footer={<AddEntryBar tripId={tripId} />}>
       <Stack.Screen options={{ title: trip.name, headerRight: () => <TripHeaderActions tripId={tripId} /> }} />
+      <SyncLine tripId={tripId} />
+      <ConflictsCard tripId={tripId} state={state} />
       {people.length > 0 ? <QuickEntryBar tripId={tripId} example={people[0]?.name} /> : null}
       {entries.length === 0 ? (
         <EmptyState icon="receipt" title="Add your first expense">

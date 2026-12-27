@@ -1,4 +1,4 @@
-import { computeLedger, reduceEvents } from '@splitrek/core';
+import { computeLedger, mergeDownloaded, reduceEvents } from '@splitrek/core';
 import type { Id, Trip, TripEvent, TripState } from '@splitrek/core';
 
 import {
@@ -18,9 +18,10 @@ import {
   checkText,
   checkTime,
   fail,
+  failUnknown,
 } from './shape.ts';
 
-export { BackupError } from './shape.ts';
+export { BackupError, DamagedError } from './shape.ts';
 
 const backupFormat = 'splitrek-backup';
 const backupVersion = 1;
@@ -71,7 +72,7 @@ function checkGiven(value: unknown, path: string): void {
 function checkContribution(value: unknown, path: string): void {
   checkHolder(value, path);
   const { how, given } = asRecord(value, path);
-  if (how !== 'cash' && how !== 'atm' && how !== 'exchange') fail(`${path}.how`, 'is unknown');
+  if (how !== 'cash' && how !== 'atm' && how !== 'exchange') failUnknown(`${path}.how`);
   if (how === 'exchange') checkGiven(given, `${path}.given`);
   else if (given !== undefined) fail(`${path}.given`, 'belongs to an exchange only');
 }
@@ -95,7 +96,7 @@ function checkSplit(value: unknown, path: string): void {
     case 'items':
       return checkList(split.items, `${path}.items`, checkBillItem);
     default:
-      fail(`${path}.mode`, 'is unknown');
+      failUnknown(`${path}.mode`);
   }
 }
 
@@ -134,13 +135,13 @@ function checkEntry(value: unknown, path: string): void {
       checkList(entry.holders, `${path}.holders`, checkHolder);
       return;
     default:
-      fail(`${path}.kind`, 'is unknown');
+      failUnknown(`${path}.kind`);
   }
 }
 
 function checkEntityData(event: Record<string, unknown>, tripId: Id, entityId: Id, path: string): void {
   const { entity, data } = event;
-  if (entity !== 'trip' && entity !== 'person' && entity !== 'entry') fail(`${path}.entity`, 'is unknown');
+  if (entity !== 'trip' && entity !== 'person' && entity !== 'entry') failUnknown(`${path}.entity`);
   if (entity === 'trip' && entityId !== tripId) fail(`${path}.entityId`, 'does not match the trip');
   if (data === null && entity !== 'trip') return;
 
@@ -153,10 +154,10 @@ function checkEntityData(event: Record<string, unknown>, tripId: Id, entityId: I
   else checkEntry(data, dataPath);
 }
 
-function checkEvents(values: unknown[]): TripEvent[] {
+export function checkEvents(values: unknown[], known: TripEvent[] = []): TripEvent[] {
   const eventIds = new Set<Id>();
-  const entities = new Map<Id, unknown>();
-  let tripId: Id | undefined;
+  const entities = new Map<Id, unknown>(known.map((event) => [event.entityId, event.entity]));
+  let tripId = known[0]?.tripId;
   values.forEach((value, index) => {
     const path = `events[${index}]`;
     const event = asRecord(value, path);
@@ -176,9 +177,18 @@ function checkEvents(values: unknown[]): TripEvent[] {
     checkText(event.author, `${path}.author`);
     checkTime(event.at, `${path}.at`);
     checkOptional(event.seq, `${path}.seq`, checkInteger);
+    checkOptional(event.seenConflict, `${path}.seenConflict`, checkBoolean);
     checkEntityData(event, tripId, entityId, path);
   });
   return values as TripEvent[];
+}
+
+/** Holds changes from a shared trip to the same rules as a backup file; `known` is what this phone already has of it. */
+export function checkDownloaded(values: unknown[], known: TripEvent[]): TripEvent[] {
+  const events = checkEvents(values, known);
+  const state = reduceEvents(mergeDownloaded(known, events));
+  if (state.trip) computeLedger(state.trip, state.people, state.entries);
+  return events;
 }
 
 function parseJson(text: string): unknown {

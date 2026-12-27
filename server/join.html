@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Join a trip in Splitrek</title>
+<style>{{.Style}}</style>
+</head>
+<body>
+<main>
+<h1>Join a trip in Splitrek</h1>
+<noscript><p>This page needs JavaScript to read the trip link. You can also copy the link from the address bar and paste it into Splitrek.</p></noscript>
+<p id="invalid" hidden>This link is incomplete. Ask for the trip link or QR code again.</p>
+<div id="actions" hidden>
+<p>You need the Splitrek app installed on this phone.</p>
+<a id="open" class="button">Open in Splitrek</a>
+<button id="copy" class="button secondary" type="button">Copy link</button>
+<p id="status" role="status"></p>
+<input id="link" type="text" readonly hidden aria-label="Trip link">
+<p class="note">If the app does not open, copy the link and paste it into Splitrek. Anyone with this link can see and edit the trip.</p>
+</div>
+<p class="note">No app yet? <a href="https://github.com/ArnobKumarSaha/splitrek" rel="noopener noreferrer">Get Splitrek</a></p>
+</main>
+<script>{{.Script}}</script>
+</body>
+</html>

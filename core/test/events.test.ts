@@ -14,5 +14,6 @@ test('concurrent edits converge on the server order and are flagged', () => {
   assert.deepEqual(state, reduceEvents([...events].reverse()));
   assert.equal(state.people[0]?.name, 'theirs');
   assert.deepEqual(state.conflicts, ['p']);
-  assert.deepEqual(reduceEvents([...events, rename('4', 'agreed', '3', 4)]).conflicts, []);
+  assert.deepEqual(reduceEvents([...events, rename('4', 'theirs, again offline', '3', 4)]).conflicts, ['p']);
+  assert.deepEqual(reduceEvents([...events, { ...rename('4', 'agreed', '3', 4), seenConflict: true }]).conflicts, []);
 });

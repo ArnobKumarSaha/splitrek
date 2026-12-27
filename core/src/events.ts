@@ -6,6 +6,8 @@ interface EventBase {
   entityId: Id;
   /** The event this edit was made on top of; null when creating. */
   basedOn: Id | null;
+  /** The author saw that this entity was in conflict, so the edit settles it. */
+  seenConflict?: true;
   author: string;
   /** Epoch milliseconds on the author's device. */
   at: number;
@@ -44,8 +46,9 @@ export function reduceEvents(events: TripEvent[]): TripState {
   const conflicts = new Set<Id>();
 
   for (const event of [...events].sort(compareEvents)) {
-    if ((heads[event.entityId] ?? null) === event.basedOn) conflicts.delete(event.entityId);
-    else conflicts.add(event.entityId);
+    if ((heads[event.entityId] ?? null) !== event.basedOn) conflicts.add(event.entityId);
+    // A second offline edit follows its author's first one without either having seen the other person's change.
+    else if (event.seenConflict) conflicts.delete(event.entityId);
     heads[event.entityId] = event.id;
 
     if (event.entity === 'trip') trip = event.data;

@@ -6,3 +6,5 @@ export * from './settle.ts';
 export * from './events.ts';
 export * from './groupCash.ts';
 export * from './quickEntry.ts';
+export * from './sync.ts';
+export * from './roomLink.ts';

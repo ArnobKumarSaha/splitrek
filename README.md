@@ -4,7 +4,7 @@ Offline-first expense splitting for group trips, on Android and iOS.
 
 Built for how trips really go: several people pay one bill in different currencies, cash gets handed around, money is exchanged in a pool, and some things are only for some people. It ends with who pays whom, and every number can be traced back to its entries.
 
-**Status:** early development. Data stays on one phone; group sync is not built yet.
+**Status:** early development. Works fully offline; a trip can be shared between phones through a sync server that you run.
 
 ## Run it
 
@@ -21,6 +21,15 @@ Scan the QR code with [Expo Go](https://expo.dev/go) on Android. Press `w` for a
 |---|---|
 | `core/` | Money, splits, exchange rates, balances, settlement. Pure TypeScript with no UI |
 | `mobile/` | The Expo / React Native app |
+| `server/` | The Go server that passes encrypted changes between phones |
+
+## Sync with friends
+
+Open a trip, tap **Sync with friends** and start sharing. Friends scan the QR code with their phone camera or open the link, and everyone sees and adds entries. It keeps working without internet and catches up later.
+
+Names and amounts are encrypted on the phone, so the server cannot read them. Anyone who has the link can read and change the trip.
+
+To run a server, see [server/README.md](server/README.md). Build the app with `EXPO_PUBLIC_SYNC_URL` set to its address, or type the address when sharing.
 
 ## Quick entry
 

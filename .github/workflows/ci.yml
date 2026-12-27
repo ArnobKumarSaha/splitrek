@@ -30,6 +30,22 @@ jobs:
       - run: npx expo export --platform android --output-dir dist
         working-directory: mobile
 
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - run: go build ./...
+      - run: go vet ./...
+      - run: go test -race ./...
+
   apk:
     needs: check
     if: github.event_name != 'pull_request'

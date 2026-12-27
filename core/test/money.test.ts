@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { formatAmount, fromTripCurrency, parseAmount, toTripCurrency } from '../src/index.ts';
+import { formatAmount, fromTripCurrency, parseAmount, parseRate, toTripCurrency } from '../src/index.ts';
 
 test('amounts respect each currency\'s decimals', () => {
   assert.equal(parseAmount('1,234.5', 'USD'), 123450);
@@ -20,4 +20,9 @@ test('conversion handles currencies with different decimals', () => {
   const rate = { num: 2n, den: 1n };
   assert.equal(toTripCurrency(500, 'JPY', 'LKR', rate), 100000);
   assert.equal(fromTripCurrency(100000, 'JPY', 'LKR', rate), 500);
+});
+
+test('a rate has the same length limit as in a backup file', () => {
+  assert.ok(parseRate(`0.${'1'.repeat(50)}`));
+  assert.equal(parseRate(`0.${'1'.repeat(51)}`), null);
 });

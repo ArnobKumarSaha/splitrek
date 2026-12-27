@@ -21,6 +21,7 @@ export default function TripsScreen() {
           </Txt>
         </EmptyState>
       ) : null}
+      <Button kind="secondary" icon="people-outline" label="Join a friend's trip" onPress={() => router.push('/join')} />
       <Button
         kind="secondary"
         icon="cloud-upload-outline"

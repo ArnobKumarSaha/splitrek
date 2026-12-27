@@ -43,7 +43,7 @@ export function formatAmount(amount: Minor, currency: Currency): string {
 }
 
 export function parseRate(text: RateString): Rate | null {
-  const match = /^(\d+)(?:\.(\d+))?$/.exec(text.trim());
+  const match = /^(\d{1,50})(?:\.(\d{1,50}))?$/.exec(text.trim());
   if (!match) return null;
   const fraction = match[2] ?? '';
   const num = BigInt(match[1] + fraction);

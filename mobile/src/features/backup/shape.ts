@@ -1,9 +1,26 @@
 export class BackupError extends Error {}
 
+/** Keeps the damaged part separate, because changes from a shared trip are checked the same way. */
+export class DamagedError extends BackupError {
+  readonly detail: string;
+  /** The value is of a kind this version does not know, so a newer version probably wrote it. */
+  readonly isUnknownKind: boolean;
+
+  constructor(detail: string, isUnknownKind = false) {
+    super(`This backup is damaged: ${detail}.`);
+    this.detail = detail;
+    this.isUnknownKind = isUnknownKind;
+  }
+}
+
 type Check = (value: unknown, path: string) => void;
 
 export function fail(path: string, reason: string): never {
-  throw new BackupError(`This backup is damaged: ${path} ${reason}.`);
+  throw new DamagedError(`${path} ${reason}`);
+}
+
+export function failUnknown(path: string): never {
+  throw new DamagedError(`${path} is unknown`, true);
 }
 
 export function asRecord(value: unknown, path: string): Record<string, unknown> {

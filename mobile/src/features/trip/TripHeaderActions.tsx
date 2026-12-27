@@ -9,6 +9,11 @@ export function TripHeaderActions({ tripId }: { tripId: Id }) {
   return (
     <View style={{ flexDirection: 'row' }}>
       <IconButton
+        icon="people-outline"
+        label="Sync with friends"
+        onPress={() => router.push({ pathname: '/trip/[tripId]/sync', params })}
+      />
+      <IconButton
         icon="share-outline"
         label="Export"
         onPress={() => router.push({ pathname: '/trip/[tripId]/export', params })}

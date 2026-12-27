@@ -1,5 +1,5 @@
 # Splitrek
-Offline-first group trip expenses. Expo SDK 58 / React Native / TypeScript app over a pure TypeScript core.
+Offline-first group trip expenses. Expo SDK 58 / React Native / TypeScript app over a pure TypeScript core, with a small Go sync server.
 Public repo: never commit real names or spending data. Contribution rules are in `CONTRIBUTING.md`.
 
 ## Commands (repo root, Node 22.18+)
@@ -7,12 +7,15 @@ Public repo: never commit real names or spending data. Contribution rules are in
 - `npm run typecheck` (both workspaces), `npm test` (core only; mobile has no tests, and no linter is set up)
 - Bundle check, as in CI: `cd mobile && npx expo export --platform android --output-dir dist`
 
+- Server, in `server/`: `go build ./... && go vet ./... && go test -race ./...`; run with `go run . -addr 127.0.0.1:8080 -db <file>`
+- `EXPO_PUBLIC_SYNC_URL` sets the app's default sync server at build time; without it people type an address
+
 ## Structure
-- `core/src/`: types, money, validation, ledger, group cash, settlement, event reduction, quick entry. No UI, storage or network.
+- `core/src/`: types, money, validation, ledger, group cash, settlement, event reduction, quick entry, merging synced events. No UI, storage or network.
 - `core/test/`: Node test runner. `fixtures/islandTrip.json` is a real trip, anonymised, checked against its hand-settled sheet.
 - `mobile/src/app/`: Expo Router; every file is a screen or a layout
-- `mobile/src/features/`: `entry` (forms, draft to entry), `trip` (trip page, settings), `balances` (settle up, statements), `backup` (JSON backup, CSV/XLSX export, import)
-- `mobile/src/store/`: SQLite event log, theme preference. `components/`: shared UI. `lib/`: icons, market rates. `theme.ts`: colours, spacing.
+- `mobile/src/features/`: `entry` (forms, draft to entry), `trip` (trip page, settings), `balances` (settle up, statements), `backup` (JSON backup, CSV/XLSX export, import), `sync` (share a trip, join, conflicts)
+- `mobile/src/store/`: SQLite event log, sync, theme preference. `components/`: shared UI. `lib/`: icons, market rates, sync API and encryption. `theme.ts`: colours, spacing.
 - Expo APIs change every SDK: look them up as `mobile/AGENTS.md` describes before using one.
 
 ## Invariants (breaking one makes balances wrong)
@@ -27,6 +30,10 @@ Public repo: never commit real names or spending data. Contribution rules are in
 - `held` is the group cash a person still has. Show `net + held` during a trip; settle with `net`.
 - Invalid or unconvertible entries go to `ledger.problems` and stay out of every total. Suggest no payments until it is empty.
 - Storage is append-only events. Edit through `tripStore`, never by updating rows; a delete is an event with `data: null`. `basedOn` detects conflicts; order is `seq`, `at`, `id`.
+- An event gets its `seq` only from a download, in the transaction that moves the room's cursor. Until then it counts as not uploaded.
+- `basedOn` is the version the user saw, not the newest one: take `versionOf` when an edit starts and pass it as `seen`. Changes built from stored data run inside `commit(() => ...)`. Only an event with `seenConflict` ends a conflict.
+- Events are encrypted on the phone. The room secret stays in the join link and the `rooms` table: never in logs, backups or server requests.
+- Downloaded events pass the backup checks. A new enum-like value needs `failUnknown` there, so older apps ask for an update.
 
 ## Adding an entry kind or field
 1. Kind: extend `Entry` in `types.ts`, run typecheck, and fix each switch and `Record` it reports.
@@ -40,7 +47,8 @@ Public repo: never commit real names or spending data. Contribution rules are in
 - Unlogged cash: some spending is never written down, so a holder can count their cash. Count cash logs the gap as a normal expense; core has no count entry.
 - Quick entry: `parseQuickEntry` in core reads notes such as "Breakfast Ana 650 for Ben" and prefills the expense form. It reports what is unclear and never guesses or saves.
 - Share result: `balances/resultText.ts` and `ResultCard` send who pays whom as text or an image. Both use the payments from `tripBalances`, so nothing is shared while problems remain. Images need the phone app.
-- Not built: sync between phones, reports by day, category or person beyond the current totals.
+- Sync: anyone with the link can read and edit; removing one person is not possible yet.
+- Not built: reports by day, category or person beyond the current totals.
 
 ## UI rules
 - Digits use `NumberField` (`whole` for integers). Build from `components/ui.tsx` and `useTheme()` colours; no hard-coded colours.
