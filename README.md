@@ -1,0 +1,44 @@
+# Splitrek
+
+Offline-first expense splitting for group trips, on Android and iOS.
+
+Built for how trips really go: several people pay one bill in different currencies, cash gets handed around, money is exchanged in a pool, and some things are only for some people. It ends with who pays whom, and every number can be traced back to its entries.
+
+**Status:** early development. Data stays on one phone; group sync is not built yet.
+
+## Run it
+
+Needs Node.js 22.18 or newer.
+
+    npm install
+    npm start
+
+Scan the QR code with [Expo Go](https://expo.dev/go) on Android. Press `w` for a browser preview.
+
+## Layout
+
+| Path | Contents |
+|---|---|
+| `core/` | Money, splits, exchange rates, balances, settlement. Pure TypeScript with no UI |
+| `mobile/` | The Expo / React Native app |
+
+## How balances work
+
+Every entry records who put value in and who received it:
+
+    net = put in - received
+
+A positive net means the person gets money back. Nets always add up to zero. Amounts are stored as whole minor units (cents, poisha), never as floating-point numbers.
+
+Exchange rates are chosen in this order: one you set yourself, the average of your group's own exchanges, then a market rate.
+
+## Checks
+
+    npm run typecheck
+    npm test
+
+The tests include a real five-person trip, anonymised, checked against a spreadsheet that was settled by hand.
+
+## Licence
+
+[MIT](LICENSE)

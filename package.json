@@ -1,0 +1,11 @@
+{
+  "name": "splitrek",
+  "private": true,
+  "license": "MIT",
+  "workspaces": ["core", "mobile"],
+  "scripts": {
+    "typecheck": "npm run typecheck --workspaces",
+    "test": "npm test --workspace core",
+    "start": "npm start --workspace mobile"
+  }
+}

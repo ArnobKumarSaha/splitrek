@@ -1,0 +1,45 @@
+import { formatAmount } from '@splitrek/core';
+import type { Currency, Entry, Id, LedgerProblem, Minor, Person } from '@splitrek/core';
+
+export const money = (amount: Minor, currency: Currency) => `${formatAmount(amount, currency)} ${currency}`;
+
+export function netText(net: Minor, currency: Currency): string {
+  if (net === 0) return 'settled';
+  return `${net > 0 ? 'gets back' : 'owes'} ${money(Math.abs(net), currency)}`;
+}
+
+export const netColor = (net: Minor) => (net > 0 ? 'positive' : net < 0 ? 'negative' : 'muted');
+
+const kindNames: Record<Entry['kind'], string> = {
+  expense: 'Expense',
+  refund: 'Refund',
+  transfer: 'Transfer',
+  exchange: 'Exchange',
+};
+
+export const kindName = (entry: Entry) =>
+  entry.kind === 'transfer' && entry.isSettlement ? 'Settlement' : kindNames[entry.kind];
+
+export const entryTitle = (entry: Entry) => entry.title.trim() || kindName(entry);
+
+export function nameLookup(people: Person[]): (id: Id) => string {
+  const names = new Map(people.map((person) => [person.id, person.name]));
+  return (id) => names.get(id) ?? 'Removed person';
+}
+
+const problemTexts: Record<Exclude<LedgerProblem['type'], 'missingRate'>, string> = {
+  invalidAmount: 'An amount is not valid',
+  noPayer: 'Nobody is set as payer',
+  noParticipants: 'Nobody is set to share it',
+  unknownPerson: 'It includes a person who was removed from the trip',
+  splitTotalMismatch: 'The split does not add up to the amount paid',
+  splitNeedsOneCurrency: 'This split needs all payments in one currency',
+  samePerson: 'The giver and the receiver are the same person',
+  exchangeSideNeedsOneCurrency: 'Each side of an exchange needs a single currency',
+  exchangeNeedsTwoCurrencies: 'An exchange needs two different currencies',
+};
+
+export const problemText = (problem: LedgerProblem) =>
+  problem.type === 'missingRate' ? `No exchange rate for ${problem.currency}` : problemTexts[problem.type];
+
+export const errorText = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
