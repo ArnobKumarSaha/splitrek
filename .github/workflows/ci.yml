@@ -71,6 +71,8 @@ jobs:
       # The generated project signs release builds with the public debug key: fine for testers, not for stores.
       - run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
         working-directory: mobile/android
+        env:
+          EXPO_PUBLIC_SYNC_URL: ${{ vars.EXPO_PUBLIC_SYNC_URL }}
       - uses: actions/upload-artifact@v7
         with:
           name: splitrek-apk
