@@ -14,8 +14,8 @@ export function TripHeaderActions({ tripId }: { tripId: Id }) {
         onPress={() => router.push({ pathname: '/trip/[tripId]/export', params })}
       />
       <IconButton
-        icon="settings-outline"
-        label="Settings"
+        icon="create-outline"
+        label="Edit trip"
         onPress={() => router.push({ pathname: '/trip/[tripId]/settings', params })}
       />
     </View>

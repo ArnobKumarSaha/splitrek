@@ -1,6 +1,8 @@
 import { formatAmount } from '@splitrek/core';
 import type { Currency, Entry, Id, LedgerProblem, Minor, Person } from '@splitrek/core';
 
+import { isHandover } from '../cash/cash.ts';
+
 export const money = (amount: Minor, currency: Currency) => `${formatAmount(amount, currency)} ${currency}`;
 
 export const netWord = (net: Minor) => (net > 0 ? 'gets back' : net < 0 ? 'owes' : 'settled');
@@ -20,10 +22,13 @@ const kindNames: Record<Entry['kind'], string> = {
   refund: 'Refund',
   transfer: 'Transfer',
   exchange: 'Exchange',
+  pool: 'Collect cash',
 };
 
-export const kindName = (entry: Entry) =>
-  entry.kind === 'transfer' && entry.isSettlement ? 'Settlement' : kindNames[entry.kind];
+export function kindName(entry: Entry): string {
+  if (entry.kind === 'transfer' && entry.isSettlement) return 'Settlement';
+  return isHandover(entry) ? 'Handover' : kindNames[entry.kind];
+}
 
 export const entryTitle = (entry: Entry) => entry.title.trim() || kindName(entry);
 
@@ -42,6 +47,8 @@ const problemTexts: Record<Exclude<LedgerProblem['type'], 'missingRate'>, string
   samePerson: 'The giver and the receiver are the same person',
   exchangeSideNeedsOneCurrency: 'Each side of an exchange needs a single currency',
   exchangeNeedsTwoCurrencies: 'An exchange needs two different currencies',
+  noHolder: 'Nobody is set to keep the cash',
+  holdersTotalMismatch: 'What people keep does not add up to the cash collected',
 };
 
 export const problemText = (problem: LedgerProblem) =>

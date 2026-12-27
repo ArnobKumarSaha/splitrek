@@ -53,6 +53,27 @@ function checkPayment(value: unknown, path: string): void {
   checkId(payment.personId, `${path}.personId`);
   checkInteger(payment.amount, `${path}.amount`);
   checkCurrency(payment.currency, `${path}.currency`);
+  checkOptional(payment.isGroupCash, `${path}.isGroupCash`, checkBoolean);
+}
+
+function checkHolder(value: unknown, path: string): void {
+  const holder = asRecord(value, path);
+  checkId(holder.personId, `${path}.personId`);
+  checkInteger(holder.amount, `${path}.amount`);
+}
+
+function checkGiven(value: unknown, path: string): void {
+  const given = asRecord(value, path);
+  checkInteger(given.amount, `${path}.amount`);
+  checkCurrency(given.currency, `${path}.currency`);
+}
+
+function checkContribution(value: unknown, path: string): void {
+  checkHolder(value, path);
+  const { how, given } = asRecord(value, path);
+  if (how !== 'cash' && how !== 'atm' && how !== 'exchange') fail(`${path}.how`, 'is unknown');
+  if (how === 'exchange') checkGiven(given, `${path}.given`);
+  else if (given !== undefined) fail(`${path}.given`, 'belongs to an exchange only');
 }
 
 function checkBillItem(value: unknown, path: string): void {
@@ -100,10 +121,17 @@ function checkEntry(value: unknown, path: string): void {
       checkCurrency(entry.currency, `${path}.currency`);
       checkOptional(entry.isSettlement, `${path}.isSettlement`, checkBoolean);
       checkOptional(entry.tripAmount, `${path}.tripAmount`, checkInteger);
+      checkOptional(entry.fromGroupCash, `${path}.fromGroupCash`, checkBoolean);
+      checkOptional(entry.toGroupCash, `${path}.toGroupCash`, checkBoolean);
       return;
     case 'exchange':
       checkList(entry.given, `${path}.given`, checkPayment);
       checkList(entry.received, `${path}.received`, checkPayment);
+      return;
+    case 'pool':
+      checkCurrency(entry.currency, `${path}.currency`);
+      checkList(entry.contributions, `${path}.contributions`, checkContribution);
+      checkList(entry.holders, `${path}.holders`, checkHolder);
       return;
     default:
       fail(`${path}.kind`, 'is unknown');

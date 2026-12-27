@@ -3,6 +3,7 @@ import type { Currency, Entry, Expense, Id, Minor, Payment, Person, Rate, Trip }
 
 import { currenciesOf, keptTripAmount, readAmount, readRates, readSplit } from './draft.ts';
 import type { Draft, EntryIdentity, PaymentDraft } from './draft.ts';
+import type { ContributionDraft } from './poolDraft.ts';
 
 export const money = (amount: Minor, currency: Currency) => `${formatAmount(amount, currency)} ${currency}`;
 
@@ -87,10 +88,24 @@ export const describeRate = (rate: Rate, foreign: Currency, trip: Currency) =>
 export function exchangeRateText(draft: Draft): string | null {
   const [given, ...otherGiven] = totalsByCurrency(draft.given);
   const [received, ...otherReceived] = totalsByCurrency(draft.received);
-  if (!given?.amount || !received?.amount || otherGiven.length > 0 || otherReceived.length > 0) return null;
-  if (given.currency === received.currency) return null;
-  const units = ({ amount, currency }: { amount: Minor; currency: Currency }) =>
-    amount / 10 ** currencyDecimals(currency);
+  if (!given || !received || otherGiven.length > 0 || otherReceived.length > 0) return null;
+  return pairRateText(given, received);
+}
+
+export const contributionRateText = (line: ContributionDraft, currency: Currency): string | null =>
+  pairRateText(
+    { amount: readAmount(line.givenAmount, line.givenCurrency) ?? 0, currency: line.givenCurrency },
+    { amount: readAmount(line.amount, currency) ?? 0, currency },
+  );
+
+interface Money {
+  amount: Minor;
+  currency: Currency;
+}
+
+function pairRateText(given: Money, received: Money): string | null {
+  if (!given.amount || !received.amount || given.currency === received.currency) return null;
+  const units = ({ amount, currency }: Money) => amount / 10 ** currencyDecimals(currency);
   const [base, quote] = units(given) <= units(received) ? [given, received] : [received, given];
   return `1 ${base.currency} = ${formatRateNumber(units(quote) / units(base))} ${quote.currency}`;
 }
@@ -114,6 +129,11 @@ export function missingRates(
         : [];
     case 'exchange':
       return currenciesOf(draft.given).includes(trip.currency) ? [] : currenciesOf(draft.received).filter(isMissing);
+    case 'pool': {
+      const { currency, lines } = draft.pool;
+      const setsRate = lines.some((line) => line.how === 'exchange' && line.givenCurrency === trip.currency);
+      return isMissing(currency) && !setsRate ? [currency] : [];
+    }
   }
 }
 
@@ -126,6 +146,8 @@ function entryCurrencies(entry: Entry): Currency[] {
       return [entry.currency];
     case 'exchange':
       return currenciesOf([...entry.given, ...entry.received]);
+    case 'pool':
+      return [entry.currency, ...entry.contributions.flatMap((line) => (line.given ? [line.given.currency] : []))];
   }
 }
 

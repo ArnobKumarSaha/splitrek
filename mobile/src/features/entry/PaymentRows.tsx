@@ -1,14 +1,18 @@
-import type { Currency, Person } from '@splitrek/core';
+import type { Currency, Id, Person } from '@splitrek/core';
 import { View } from 'react-native';
 
 import { Card } from '@/components/ui';
+import type { CashView } from '@/features/cash/cash';
 import { space } from '@/theme';
 
 import { AmountInput } from './AmountInput';
 import { errorKey, newPayment } from './draft';
 import type { DraftErrors, PaymentDraft } from './draft';
 import { PersonPicker } from './PeoplePickers';
+import { SourceChoice } from './SourceChoice';
 import { TextButton } from './TextButton';
+
+export type CashFor = (personId: Id, currency: Currency) => CashView;
 
 interface PaymentRowsProps {
   rows: PaymentDraft[];
@@ -25,12 +29,16 @@ interface PaymentRowsProps {
   autoFocus?: boolean;
   /** Changing one row's currency changes every row. */
   sharesCurrency?: boolean;
+  /** Given only when the trip uses group cash. */
+  cashFor?: CashFor;
+  /** Such as "Paid with". */
+  sourceLabel: string;
   onChange: (rows: PaymentDraft[]) => void;
 }
 
 export function PaymentRows(props: PaymentRowsProps) {
   const { rows, people, suggestions, errors, whoLabel, rowLabel, amountLabel, severalLabel, onChange } = props;
-  const { showsSingleAmount, autoFocus, sharesCurrency } = props;
+  const { showsSingleAmount, autoFocus, sharesCurrency, cashFor, sourceLabel } = props;
   const isSeveral = rows.length > 1;
   const change = (key: string, patch: Partial<PaymentDraft>) =>
     onChange(rows.map((row) => (row.key === key ? { ...row, ...patch } : row)));
@@ -60,6 +68,21 @@ export function PaymentRows(props: PaymentRowsProps) {
     />
   );
 
+  const sourceChoice = (row: PaymentDraft) => {
+    const person = people.find((candidate) => candidate.id === row.personId);
+    if (!cashFor || !person) return null;
+    return (
+      <SourceChoice
+        label={sourceLabel}
+        name={person.name}
+        currency={row.currency}
+        view={cashFor(row.personId, row.currency)}
+        isGroupCash={row.isGroupCash}
+        onChange={(isGroupCash) => change(row.key, { isGroupCash, isSourceChosen: true })}
+      />
+    );
+  };
+
   return (
     <View style={{ gap: space.md }}>
       {rows.map((row, index) => {
@@ -68,6 +91,7 @@ export function PaymentRows(props: PaymentRowsProps) {
             <View key={row.key} style={{ gap: space.lg }}>
               {showsSingleAmount ? amountInput(row, '') : null}
               {personPicker(row, whoLabel)}
+              {sourceChoice(row)}
             </View>
           );
         }
@@ -76,6 +100,7 @@ export function PaymentRows(props: PaymentRowsProps) {
           <Card key={row.key}>
             {personPicker(row, rowLabel + suffix)}
             {amountInput(row, suffix)}
+            {sourceChoice(row)}
             <TextButton
               label="Remove"
               icon="trash"

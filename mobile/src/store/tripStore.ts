@@ -106,8 +106,9 @@ export const savePerson = (person: Person) =>
   commit([{ entity: 'person', id: person.id, tripId: person.tripId, data: person }]);
 export const removePerson = (person: Person) =>
   commit([{ entity: 'person', id: person.id, tripId: person.tripId, data: null }]);
-export const saveEntry = (entry: Entry) =>
-  commit([{ entity: 'entry', id: entry.id, tripId: entry.tripId, data: entry }]);
+export const saveEntries = (entries: Entry[]) =>
+  commit(entries.map((entry) => ({ entity: 'entry', id: entry.id, tripId: entry.tripId, data: entry })));
+export const saveEntry = (entry: Entry) => saveEntries([entry]);
 export const removeEntry = (entry: Entry) =>
   commit([{ entity: 'entry', id: entry.id, tripId: entry.tripId, data: null }]);
 

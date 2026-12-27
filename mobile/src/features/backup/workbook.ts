@@ -10,6 +10,9 @@ import type { Sheet } from './xlsx.ts';
 function balanceRows(balances: TripBalances): Cell[][] {
   const { trip, people, ledger, settlementRate } = balances;
   const { currency, settlementCurrency } = trip;
+  const cashCells = (held: number, net: number): Cell[] =>
+    balances.cash ? [{ amount: held, currency }, { amount: net + held, currency }] : [];
+  const totalHeld = people.reduce((total, person) => total + (ledger.held[person.id] ?? 0), 0);
   const totalNet = people.reduce((total, person) => total + (ledger.net[person.id] ?? 0), 0);
   const settlementCell = (net: number): Cell[] => {
     const amount = toSettlementCurrency(net, balances);
@@ -21,6 +24,7 @@ function balanceRows(balances: TripBalances): Cell[][] {
       'Status',
       `Net (${currency})`,
       `Spent (${currency})`,
+      ...(balances.cash ? [`Holds group cash (${currency})`, `Net plus cash held (${currency})`] : []),
       ...(settlementRate ? [`Net (${settlementCurrency})`] : []),
     ],
     ...people.map((person): Cell[] => {
@@ -30,10 +34,11 @@ function balanceRows(balances: TripBalances): Cell[][] {
         net > 0 ? 'gets back' : net < 0 ? 'owes' : 'settled',
         { amount: net, currency },
         { amount: ledger.spent[person.id] ?? 0, currency },
+        ...cashCells(ledger.held[person.id] ?? 0, net),
         ...settlementCell(net),
       ];
     }),
-    ['Total', undefined, { amount: totalNet, currency }, { amount: ledger.totalSpent, currency }],
+    ['Total', undefined, { amount: totalNet, currency }, { amount: ledger.totalSpent, currency }, ...cashCells(totalHeld, totalNet)],
   ];
 }
 

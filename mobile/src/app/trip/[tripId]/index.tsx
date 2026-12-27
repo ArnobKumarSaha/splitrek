@@ -1,7 +1,9 @@
-import { computeLedger } from '@splitrek/core';
+import { computeGroupCash, computeLedger } from '@splitrek/core';
 import { Stack, useLocalSearchParams } from 'expo-router';
 
 import { Screen, Txt } from '@/components/ui';
+import { isCashInUse } from '@/features/cash/cash';
+import { CashCard } from '@/features/cash/CashCard';
 import { AddEntryBar } from '@/features/trip/AddEntryBar';
 import { AvatarStack } from '@/features/trip/AvatarStack';
 import { BalanceSummary } from '@/features/trip/BalanceSummary';
@@ -19,6 +21,7 @@ export default function TripScreen() {
 
   const { trip, people, entries } = state;
   const ledger = computeLedger(trip, people, entries);
+  const cash = isCashInUse(entries) ? computeGroupCash(people, entries) : undefined;
   return (
     <Screen footer={<AddEntryBar tripId={tripId} />}>
       <Stack.Screen options={{ title: trip.name, headerRight: () => <TripHeaderActions tripId={tripId} /> }} />
@@ -29,12 +32,14 @@ export default function TripScreen() {
             Enter what was bought, who paid and who shared it. You will see here who owes what.
           </Txt>
           <Txt variant="small" color="muted" align="center">
-            Transfer: cash given to a friend. Exchange: money changed to another currency. Refund: money that came back.
+            Transfer: cash given to a friend. Exchange: money changed to another currency. Refund: money that came back. Collect cash: money
+            brought together for the group, and who keeps it.
           </Txt>
         </EmptyState>
       ) : (
         <>
-          <BalanceSummary trip={trip} people={people} ledger={ledger} />
+          <BalanceSummary trip={trip} people={people} ledger={ledger} cash={cash} />
+          {cash ? <CashCard tripId={tripId} people={people} entries={entries} cash={cash} /> : null}
           <ProblemsCard tripId={tripId} entries={entries} problems={ledger.problems} />
           <EntryList trip={trip} people={people} entries={entries} shares={ledger.shares} />
         </>

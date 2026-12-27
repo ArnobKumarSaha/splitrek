@@ -1,4 +1,3 @@
-import type { Entry } from '@splitrek/core';
 import { useState } from 'react';
 import { View } from 'react-native';
 
@@ -6,17 +5,17 @@ import { Button, Card, Txt } from '@/components/ui';
 import { space } from '@/theme';
 
 interface DeleteEntryProps {
-  kind: Entry['kind'];
+  noun: string;
   disabled: boolean;
   onDelete: () => void;
 }
 
-export function DeleteEntry({ kind, disabled, onDelete }: DeleteEntryProps) {
+export function DeleteEntry({ noun, disabled, onDelete }: DeleteEntryProps) {
   const [isConfirming, setIsConfirming] = useState(false);
   if (!isConfirming) {
     return (
       <Button
-        label={`Delete ${kind}`}
+        label={`Delete ${noun}`}
         icon="trash"
         kind="danger"
         disabled={disabled}
@@ -27,7 +26,7 @@ export function DeleteEntry({ kind, disabled, onDelete }: DeleteEntryProps) {
   return (
     <Card tone="warning">
       <Txt bold color="onWarning">
-        {`Delete this ${kind}?`}
+        {`Delete this ${noun}?`}
       </Txt>
       <Txt variant="small" color="onWarning">
         Everyone&apos;s balance will be recalculated without it.

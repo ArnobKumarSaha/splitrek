@@ -3,6 +3,7 @@ import type { Currency, Entry, Person, Trip } from '@splitrek/core';
 import { currenciesOf } from './draft';
 import type { Draft, DraftErrors, EntryIdentity } from './draft';
 import { previewShares } from './draftMath';
+import type { CashFor } from './PaymentRows';
 import { PaymentRows } from './PaymentRows';
 import { RateFields } from './RateFields';
 import type { KnownRates } from './RateFields';
@@ -19,13 +20,15 @@ interface SpendingFieldsProps {
   suggestions: Currency[];
   knownRates: KnownRates;
   errors: DraftErrors;
+  /** Given only when the trip uses group cash. */
+  cashFor?: CashFor;
   onChange: (patch: Partial<Draft>) => void;
 }
 
 const splitErrorKeys = /^(split$|weight:|exact:|itemPeople:)/;
 
 export function SpendingFields(props: SpendingFieldsProps) {
-  const { draft, trip, people, otherEntries, identity, suggestions, knownRates, errors, onChange } = props;
+  const { draft, trip, people, otherEntries, identity, suggestions, knownRates, errors, cashFor, onChange } = props;
   const isRefund = draft.kind === 'refund';
   const preview = previewShares(draft, trip, people, otherEntries, identity);
   const foreign = currenciesOf(draft.payments).filter((currency) => currency !== trip.currency);
@@ -44,6 +47,8 @@ export function SpendingFields(props: SpendingFieldsProps) {
         rowLabel={isRefund ? 'Receiver' : 'Payer'}
         amountLabel="Amount"
         severalLabel={isRefund ? 'Several people got it' : 'Several people paid'}
+        cashFor={cashFor}
+        sourceLabel={isRefund ? 'Received as' : 'Paid with'}
         onChange={(payments) => onChange({ payments })}
       />
       <Section

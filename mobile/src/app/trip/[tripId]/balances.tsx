@@ -1,6 +1,7 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 
 import { Screen } from '@/components/ui';
+import { HoldersNote } from '@/features/balances/HoldersNote';
 import { PeopleBalances } from '@/features/balances/PeopleBalances';
 import { ProblemList } from '@/features/balances/ProblemList';
 import { tripBalances } from '@/features/balances/settlement';
@@ -27,6 +28,7 @@ export default function BalancesScreen() {
           heading="Fix these before settling up"
         />
       ) : null}
+      <HoldersNote balances={balances} />
       {problems.length === 0 ? <SettleUp balances={balances} hasEntries={state.entries.length > 0} /> : null}
       <PeopleBalances balances={balances} />
       <Spending balances={balances} />

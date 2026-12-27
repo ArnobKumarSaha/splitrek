@@ -2,16 +2,17 @@ import { currencyDecimals } from '@splitrek/core';
 import type { Person } from '@splitrek/core';
 import { View } from 'react-native';
 
-import { Avatar, Icon, Txt } from '@/components/ui';
+import { Avatar, Txt } from '@/components/ui';
 import type { IconName } from '@/lib/icons';
 import { space } from '@/theme';
 
 import { currenciesOf, errorKey, withSplitMode } from './draft';
 import type { Draft, DraftErrors, SplitMode } from './draft';
 import { money, splitBalance } from './draftMath';
-import type { SharePreview, SplitBalance } from './draftMath';
+import type { SharePreview } from './draftMath';
 import { ErrorText } from './ErrorText';
 import { ItemRows } from './ItemRows';
+import { LeftToAssign } from './LeftToAssign';
 import { OptionGrid } from './OptionGrid';
 import { PeopleToggle } from './PeoplePickers';
 import { PersonInputs } from './PersonInputs';
@@ -60,7 +61,7 @@ export function SplitFields({ draft, people, preview, errors, onChange }: SplitF
         />
       ) : null}
       <ModeFields draft={draft} people={people} preview={preview} errors={errors} onChange={onChange} />
-      {balance ? <Balance {...balance} /> : null}
+      {balance ? <LeftToAssign {...balance} /> : null}
       {balance?.left ? null : <ErrorText message={errors.split} />}
       {draft.splitMode === 'equal' || draft.splitMode === 'items' ? (
         <PreviewList people={people} preview={preview} />
@@ -117,22 +118,6 @@ function ModeFields({ draft, people, preview, errors, onChange }: SplitFieldsPro
         />
       );
   }
-}
-
-function Balance({ left, currency }: SplitBalance) {
-  const color = left === 0 ? 'positive' : 'negative';
-  return (
-    <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-      <Icon name={left === 0 ? 'checkmark-circle' : 'alert-circle'} size={20} color={color} />
-      <Txt bold color={color}>
-        {left === 0
-          ? 'Everything is assigned'
-          : left > 0
-            ? `Left to assign: ${money(left, currency)}`
-            : `Over the total by ${money(-left, currency)}`}
-      </Txt>
-    </View>
-  );
 }
 
 function PreviewList({ people, preview }: { people: Person[]; preview: SharePreview | null }) {

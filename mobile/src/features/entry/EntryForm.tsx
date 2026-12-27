@@ -1,26 +1,31 @@
-import { entryPeople, resolveRates } from '@splitrek/core';
-import type { Entry, Person, Trip } from '@splitrek/core';
+import { computeGroupCash, entryPeople, resolveRates } from '@splitrek/core';
+import type { Entry, Holding, Id, Person, Trip } from '@splitrek/core';
 import { Stack } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, Card, Field, Icon, Screen, Txt } from '@/components/ui';
-import { newId, removeEntry, saveEntry } from '@/store/tripStore';
+import { Button, Field, Screen, Txt } from '@/components/ui';
+import { isCashInUse } from '@/features/cash/cash';
+import { newId, removeEntry, saveEntries } from '@/store/tripStore';
 import { space } from '@/theme';
 
 import { CategoryPicker } from './CategoryPicker';
 import { DateField } from './DateField';
-import { localToday } from './dates';
+import { isValidDate, localToday } from './dates';
 import { DeleteEntry } from './DeleteEntry';
 import { DetailsFields } from './DetailsFields';
-import { draftToEntry, entryToDraft, errorSummary, newDraft } from './draft';
+import { draftCashView, draftToEntry, entryToDraft, errorSummary, newDraft, withDefaults } from './draft';
 import type { Draft, EntryKind } from './draft';
 import { missingRates, suggestCurrencies } from './draftMath';
 import { ErrorText } from './ErrorText';
 import { ExchangeFields } from './ExchangeFields';
-import { kindOptions, kindTexts } from './kinds';
+import { draftText, kindOptions } from './kinds';
 import { MainAmount } from './MainAmount';
+import { MissingRates } from './MissingRates';
 import { OptionGrid } from './OptionGrid';
+import type { CashFor } from './PaymentRows';
+import { feeExpenses, latestHolders } from './poolDraft';
+import { PoolFields } from './PoolFields';
 import { Section } from './Section';
 import { SpendingFields } from './SpendingFields';
 import { TransferFields } from './TransferFields';
@@ -32,6 +37,7 @@ interface EntryFormProps {
   entries: Entry[];
   original?: Entry;
   initialKind: EntryKind;
+  start?: EntryStart;
   onDone: () => void;
 }
 
@@ -42,14 +48,38 @@ function withRemovedPeople(people: Person[], original: Entry | undefined): Perso
   return [...people, ...removed.map((id) => ({ id, tripId: original.tripId, name: 'Removed person' }))];
 }
 
-export function EntryForm({ trip, people, entries, original, initialKind, onDone }: EntryFormProps) {
+/** What a link to a new entry already knows. */
+export interface EntryStart {
+  isHandover?: boolean;
+  to?: Id;
+  date?: string;
+}
+
+function startDraft(draft: Draft, { isHandover, to, date }: EntryStart, holdings: Holding[]): Draft {
+  const givers = holdings.filter((holding) => holding.amount > 0 && holding.personId !== to);
+  const [giver, ...others] = givers;
+  const [payment] = draft.payments;
+  const isOnlyGiver = isHandover && giver && others.length === 0;
+  return {
+    ...draft,
+    date: date && isValidDate(date) ? date : draft.date,
+    to: to ?? draft.to,
+    ...(isHandover && { fromGroupCash: true, toGroupCash: true }),
+    ...(isOnlyGiver && payment && { payments: [{ ...payment, personId: giver.personId, currency: giver.currency }] }),
+  };
+}
+
+export function EntryForm({ trip, people, entries, original, initialKind, start = {}, onDone }: EntryFormProps) {
   const [identity] = useState(() => original ?? { id: newId(), tripId: trip.id, createdAt: Date.now() });
   const suggestions = suggestCurrencies(trip, entries);
-  const [draft, setDraft] = useState(() =>
+  const otherEntries = entries.filter((entry) => entry.id !== identity.id);
+  const { holdings } = computeGroupCash(people, otherEntries);
+  const [ownDraft, setDraft] = useState(() =>
     original
       ? entryToDraft(original, trip, people)
-      : newDraft(initialKind, trip, people, suggestions, localToday()),
+      : startDraft(newDraft(initialKind, trip, people, suggestions, localToday()), start, holdings),
   );
+  const draft = withDefaults(ownDraft, holdings, latestHolders(otherEntries, people));
   const [showErrors, setShowErrors] = useState(false);
   const { submit, isBusy, failure } = useSubmit(onDone);
 
@@ -59,12 +89,14 @@ export function EntryForm({ trip, people, entries, original, initialKind, onDone
   const hasErrors = Object.keys(errors).length > 0;
 
   const choices = withRemovedPeople(people, original);
-  const otherEntries = entries.filter((entry) => entry.id !== identity.id);
   const knownRates = resolveRates(trip, people, otherEntries);
-  const missing = missingRates(draft, trip, knownRates, original);
   const usedCategories = [...entries.map((entry) => entry.category ?? ''), draft.category].filter(Boolean);
   const isSpending = draft.kind === 'expense' || draft.kind === 'refund';
-  const text = kindTexts[draft.kind];
+  const cashFor: CashFor | undefined =
+    isCashInUse(entries) || start.isHandover
+      ? (personId, currency) => draftCashView(draft, holdings, personId, currency)
+      : undefined;
+  const text = draftText(draft);
   const detailsSummary =
     [isSpending ? '' : draft.category, draft.note.trim(), draft.needsInfo ? 'Needs info' : '']
       .filter(Boolean)
@@ -76,31 +108,34 @@ export function EntryForm({ trip, people, entries, original, initialKind, onDone
       setShowErrors(true);
       return;
     }
-    void submit('Could not save', () => saveEntry(entry));
+    const fees = entry.kind === 'pool' && !original ? feeExpenses(draft.pool, entry, people, newId) : [];
+    void submit('Could not save', () => saveEntries([entry, ...fees]));
   };
 
   const footer = (
     <View style={{ gap: space.sm }}>
       <ErrorText message={failure || (hasErrors ? errorSummary(errors) : '')} />
-      <Button label={`Save ${draft.kind}`} icon="checkmark" onPress={save} busy={isBusy} />
+      <Button label={`Save ${text.noun}`} icon="checkmark" onPress={save} busy={isBusy} />
     </View>
   );
 
   return (
     <Screen footer={footer}>
-      <Stack.Screen options={{ title: `${original ? 'Edit' : 'New'} ${draft.kind}` }} />
+      <Stack.Screen options={{ title: original ? `Edit ${text.noun}` : text.newTitle }} />
       {original ? null : (
         <View style={{ gap: space.sm }}>
-          <OptionGrid
-            label="Entry type"
-            options={kindOptions}
-            value={draft.kind}
-            columns={4}
-            onChange={(kind) => {
-              change({ kind });
-              setShowErrors(false);
-            }}
-          />
+          {initialKind === 'pool' || start.isHandover ? null : (
+            <OptionGrid
+              label="Entry type"
+              options={kindOptions}
+              value={draft.kind}
+              columns={4}
+              onChange={(kind) => {
+                change({ kind });
+                setShowErrors(false);
+              }}
+            />
+          )}
           <Txt variant="small" color="muted" align="center">
             {text.meaning}
           </Txt>
@@ -113,9 +148,21 @@ export function EntryForm({ trip, people, entries, original, initialKind, onDone
           suggestions={suggestions}
           errors={errors}
           autoFocus={!original}
+          cashFor={cashFor}
           onChange={change}
         />
-      ) : (
+      ) : null}
+      {draft.kind === 'pool' ? (
+        <PoolFields
+          pool={draft.pool}
+          people={choices}
+          suggestions={suggestions}
+          errors={errors}
+          isNew={!original}
+          onChange={(pool) => change({ pool })}
+        />
+      ) : null}
+      {isSpending || draft.kind === 'transfer' ? (
         <MainAmount
           draft={draft}
           trip={trip}
@@ -124,7 +171,7 @@ export function EntryForm({ trip, people, entries, original, initialKind, onDone
           errors={errors}
           onChange={change}
         />
-      )}
+      ) : null}
       <Field
         label={text.titleLabel}
         placeholder={text.titleHint}
@@ -142,24 +189,14 @@ export function EntryForm({ trip, people, entries, original, initialKind, onDone
           suggestions={suggestions}
           knownRates={knownRates}
           errors={errors}
+          cashFor={cashFor}
           onChange={change}
         />
       ) : null}
       {draft.kind === 'transfer' ? (
-        <TransferFields draft={draft} people={choices} errors={errors} onChange={change} />
+        <TransferFields draft={draft} people={choices} errors={errors} cashFor={cashFor} onChange={change} />
       ) : null}
-      {missing.length > 0 ? (
-        <Card tone="warning">
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-            <Icon name="warning" color="onWarning" />
-            <View style={{ flex: 1 }}>
-              <Txt variant="small" color="onWarning">
-                {`No rate from ${missing.join(' or ')} to ${trip.currency} yet. You can save now, but this entry stays out of the balances until there is a rate.`}
-              </Txt>
-            </View>
-          </View>
-        </Card>
-      ) : null}
+      <MissingRates missing={missingRates(draft, trip, knownRates, original)} tripCurrency={trip.currency} />
       {isSpending ? (
         <CategoryPicker
           value={draft.category}
@@ -173,7 +210,7 @@ export function EntryForm({ trip, people, entries, original, initialKind, onDone
       </Section>
       {original ? (
         <DeleteEntry
-          kind={original.kind}
+          noun={text.noun}
           disabled={isBusy}
           onDelete={() => void submit('Could not delete', () => removeEntry(original))}
         />

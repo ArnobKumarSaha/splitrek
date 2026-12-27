@@ -1,5 +1,5 @@
 import { formatAmount } from '@splitrek/core';
-import type { Currency, Entry, Id, LedgerProblem, Minor, Payment, Person } from '@splitrek/core';
+import type { Currency, Entry, Id, LedgerProblem, Minor, Payment, Person, Pool, Transfer } from '@splitrek/core';
 
 export type NameOf = (id: Id) => string;
 
@@ -8,6 +8,7 @@ export const kindLabels: Record<Entry['kind'], string> = {
   transfer: 'Transfer',
   exchange: 'Exchange',
   refund: 'Refund',
+  pool: 'Collect cash',
 };
 
 export function nameLookup(people: Person[]): NameOf {
@@ -36,24 +37,42 @@ export function entryAmounts(entry: Entry): string[] {
       return [money(entry.amount, entry.currency)];
     case 'exchange':
       return [...paymentTotals(entry.given), ...paymentTotals(entry.received).map((text) => `→ ${text}`)];
+    case 'pool':
+      return paymentTotals(entry.contributions.map((line) => ({ ...line, currency: entry.currency })));
   }
 }
 
-function payerNames(payments: Payment[], nameOf: NameOf): string {
-  const names = [...new Set(payments.map((payment) => payment.personId))].map(nameOf);
+function payerNames(lines: { personId: Id }[], nameOf: NameOf): string {
+  const names = [...new Set(lines.map((line) => line.personId))].map(nameOf);
   return names.length > 3 ? `${names.slice(0, 2).join(', ')} and ${names.length - 2} others` : names.join(', ');
+}
+
+const cashNote = (payments: Payment[]) => (payments.some((payment) => payment.isGroupCash) ? ', group cash' : '');
+
+function transferText(entry: Transfer, nameOf: NameOf): string {
+  const [from, to] = [nameOf(entry.from), nameOf(entry.to)];
+  if (entry.fromGroupCash && entry.toGroupCash) return `${from} handed group cash to ${to}`;
+  if (entry.fromGroupCash) return `${from} paid ${to} from group cash`;
+  return entry.toGroupCash ? `${from} gave ${to} money for the group cash` : `${from} gave ${to}`;
+}
+
+function poolText({ contributions, holders }: Pool, nameOf: NameOf): string {
+  const [brought, kept] = [payerNames(contributions, nameOf), payerNames(holders, nameOf)];
+  return brought === kept ? `Brought and kept by ${brought}` : `Brought by ${brought}. Kept by ${kept}`;
 }
 
 export function entryPeopleText(entry: Entry, nameOf: NameOf): string {
   switch (entry.kind) {
     case 'expense':
-      return `Paid by ${payerNames(entry.payments, nameOf)}`;
+      return `Paid by ${payerNames(entry.payments, nameOf)}${cashNote(entry.payments)}`;
     case 'refund':
-      return `Refund to ${payerNames(entry.payments, nameOf)}`;
+      return `Refund to ${payerNames(entry.payments, nameOf)}${cashNote(entry.payments)}`;
     case 'transfer':
-      return `${nameOf(entry.from)} gave ${nameOf(entry.to)}`;
+      return transferText(entry, nameOf);
     case 'exchange':
-      return `Exchange by ${payerNames(entry.given, nameOf)}`;
+      return `Exchange by ${payerNames(entry.given, nameOf)}${cashNote([...entry.given, ...entry.received])}`;
+    case 'pool':
+      return poolText(entry, nameOf);
   }
 }
 
@@ -79,5 +98,9 @@ export function problemText(problem: LedgerProblem): string {
       return 'Each side of an exchange needs a single currency';
     case 'exchangeNeedsTwoCurrencies':
       return 'Both sides of the exchange use the same currency';
+    case 'noHolder':
+      return 'Nobody is marked as keeping the cash';
+    case 'holdersTotalMismatch':
+      return 'What people keep does not add up to the cash collected';
   }
 }

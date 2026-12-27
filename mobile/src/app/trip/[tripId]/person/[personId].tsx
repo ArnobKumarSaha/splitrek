@@ -3,6 +3,7 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
 
 import { Avatar, Card, Screen, Txt } from '@/components/ui';
+import { CashBreakdown } from '@/features/balances/CashBreakdown';
 import { ProblemList } from '@/features/balances/ProblemList';
 import { toSettlementCurrency, tripBalances } from '@/features/balances/settlement';
 import { personStatement } from '@/features/balances/statement';
@@ -36,7 +37,7 @@ export default function PersonScreen() {
   const converted = toSettlementCurrency(Math.abs(net), balances);
   const sentenceVariant = person.name.length > longNameLength ? 'heading' : 'title';
   const nameOf = nameLookup(people);
-  const lines = personStatement(person.id, entries, ledger);
+  const lines = personStatement(person.id, entries, balances);
   const ownEntries = new Set(entries.filter((entry) => entryPeople(entry).includes(person.id)).map((entry) => entry.id));
   const problems = ledger.problems.filter((problem) => ownEntries.has(problem.entryId));
 
@@ -49,13 +50,14 @@ export default function PersonScreen() {
           <Txt variant={sentenceVariant} align="center">
             {person.name}{' '}
             <Txt variant={sentenceVariant} color={netColor(net)}>
-              {net === 0 ? 'is settled up' : `${netText(net, trip.currency)} in total`}
+              {net === 0 ? 'is settled up' : `${netText(net, trip.currency)} ${balances.cash ? 'when settling up' : 'in total'}`}
             </Txt>
           </Txt>
           {converted !== undefined && net !== 0 ? (
             <Txt color="muted" align="center">{`about ${money(converted, trip.settlementCurrency)}`}</Txt>
           ) : null}
         </View>
+        {balances.cash ? <CashBreakdown balances={balances} cash={balances.cash} personId={person.id} /> : null}
       </Card>
       {problems.length > 0 ? (
         <ProblemList trip={trip} entries={entries} problems={problems} heading="Not counted yet" />
@@ -65,6 +67,7 @@ export default function PersonScreen() {
         {lines.length > 0 ? (
           <Txt variant="small" color="muted">
             + is money to get back, − is money owed.
+            {balances.cash ? ' Group cash someone only holds or passes on changes nothing.' : ''}
           </Txt>
         ) : null}
         <View>

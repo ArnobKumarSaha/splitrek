@@ -17,7 +17,7 @@ export default function TripSettingsScreen() {
   const { trip, people, entries } = state;
   return (
     <Screen>
-      <Stack.Screen options={{ title: 'Trip settings' }} />
+      <Stack.Screen options={{ title: 'Edit trip' }} />
       <NameSetting trip={trip} />
       <PeopleSetting tripId={tripId} people={people} entries={entries} />
       <CurrenciesSetting trip={trip} hasEntries={entries.length > 0} />

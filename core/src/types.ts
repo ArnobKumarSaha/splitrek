@@ -26,6 +26,8 @@ export interface Payment {
   personId: Id;
   amount: Minor;
   currency: Currency;
+  /** Paid from, or received into, the group cash this person holds. Never changes who owes whom. */
+  isGroupCash?: boolean;
 }
 
 export interface BillItem {
@@ -75,6 +77,8 @@ export interface Transfer extends EntryBase {
   amount: Minor;
   currency: Currency;
   isSettlement?: boolean;
+  fromGroupCash?: boolean;
+  toGroupCash?: boolean;
   /** Fixes the trip-currency value, so a debt paid in another currency clears without a rounding leftover. */
   tripAmount?: Minor;
 }
@@ -85,4 +89,26 @@ export interface Exchange extends EntryBase {
   received: Payment[];
 }
 
-export type Entry = Expense | Refund | Transfer | Exchange;
+export interface Contribution {
+  personId: Id;
+  how: 'cash' | 'atm' | 'exchange';
+  /** What reached the group, in the pool's currency. */
+  amount: Minor;
+  /** What was exchanged to get it. */
+  given?: { amount: Minor; currency: Currency };
+}
+
+export interface Holder {
+  personId: Id;
+  amount: Minor;
+}
+
+/** Cash brought together for the group, and who keeps it. */
+export interface Pool extends EntryBase {
+  kind: 'pool';
+  currency: Currency;
+  contributions: Contribution[];
+  holders: Holder[];
+}
+
+export type Entry = Expense | Refund | Transfer | Exchange | Pool;

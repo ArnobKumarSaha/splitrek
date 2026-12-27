@@ -1,6 +1,7 @@
+import { computeGroupCash } from './groupCash.ts';
 import { allocate, currencyDecimals, parseRate, toTripCurrency } from './money.ts';
 import type { Rate } from './money.ts';
-import type { Currency, Entry, Exchange, Id, Minor, Payment, Person, RateString, Split, Trip } from './types.ts';
+import type { Currency, Entry, Id, Minor, Payment, Person, RateString, Split, Trip } from './types.ts';
 import { validateEntry } from './validate.ts';
 import type { EntryProblem } from './validate.ts';
 
@@ -19,6 +20,11 @@ export type LedgerProblem =
 export interface Ledger {
   /** Positive means the person gets money back. Trip currency. */
   net: Record<Id, Minor>;
+  /**
+   * Trip-currency value of the group cash each person still holds. During a trip show net + held, so carrying the
+   * group's money does not look like a debt; settle with net, because holders keep that cash.
+   */
+  held: Record<Id, Minor>;
   /** Value each person consumed, personal spending included. Trip currency. */
   spent: Record<Id, Minor>;
   totalSpent: Minor;
@@ -29,8 +35,20 @@ export interface Ledger {
 
 const sumPayments = (payments: Payment[]) => payments.reduce((acc, payment) => acc + payment.amount, 0);
 
-function isUsableExchange(entry: Entry, people: ReadonlySet<Id>): entry is Exchange {
-  return entry.kind === 'exchange' && validateEntry(entry, people).length === 0;
+interface ExchangedPair {
+  from: { amount: Minor; currency: Currency };
+  to: { amount: Minor; currency: Currency };
+}
+
+function exchangedPairs(entry: Entry): ExchangedPair[] {
+  if (entry.kind === 'exchange') {
+    const total = (side: Payment[]) => ({ amount: sumPayments(side), currency: side[0]?.currency ?? '' });
+    return [{ from: total(entry.given), to: total(entry.received) }];
+  }
+  if (entry.kind !== 'pool') return [];
+  return entry.contributions.flatMap(({ given, amount }) =>
+    given ? [{ from: given, to: { amount, currency: entry.currency } }] : [],
+  );
 }
 
 /** Order: manual, then the group's own exchanges (weighted average), then market. */
@@ -51,15 +69,14 @@ export function resolveRates(
   const ids = new Set(people.map((person) => person.id));
   const totals: Record<Currency, { trip: Minor; foreign: Minor }> = {};
   for (const entry of entries) {
-    if (!isUsableExchange(entry, ids)) continue;
-    const sides = [entry.given, entry.received];
-    const tripSide = sides.find((side) => side[0]?.currency === trip.currency);
-    const foreignSide = sides.find((side) => side[0]?.currency !== trip.currency);
-    const foreign = foreignSide?.[0]?.currency;
-    if (!tripSide || !foreignSide || !foreign) continue;
-    const total = (totals[foreign] ??= { trip: 0, foreign: 0 });
-    total.trip += sumPayments(tripSide);
-    total.foreign += sumPayments(foreignSide);
+    if (validateEntry(entry, ids).length > 0) continue;
+    for (const { from, to } of exchangedPairs(entry)) {
+      const [own, foreign] = from.currency === trip.currency ? [from, to] : [to, from];
+      if (own.currency !== trip.currency) continue;
+      const total = (totals[foreign.currency] ??= { trip: 0, foreign: 0 });
+      total.trip += own.amount;
+      total.foreign += foreign.amount;
+    }
   }
   for (const [currency, total] of Object.entries(totals)) {
     result[currency] = { rate: rateFromTotals(total.trip, trip.currency, total.foreign, currency), source: 'exchange' };
@@ -118,8 +135,8 @@ function entryShares(entry: Entry, trip: Trip, convert: Convert): EntryShare[] {
     const parts = allocate(total, weights.map(([, weight]) => weight));
     weights.forEach(([id], index) => add(id, side, parts[index] ?? 0));
   };
-  const paymentWeights = (payments: Payment[]) =>
-    payments.map((payment): [Id, number] => [payment.personId, payment.amount]);
+  const amountWeights = (lines: { personId: Id; amount: Minor }[]) =>
+    lines.map((line): [Id, number] => [line.personId, line.amount]);
 
   switch (entry.kind) {
     case 'expense':
@@ -144,8 +161,14 @@ function entryShares(entry: Entry, trip: Trip, convert: Convert): EntryShare[] {
       // A side already in the trip currency is an exact value; otherwise what was received is.
       const basis = entry.given[0]?.currency === trip.currency ? entry.given : entry.received;
       const total = convert(sumPayments(basis), basis[0]?.currency ?? trip.currency);
-      addAllocated('put', total, paymentWeights(entry.given));
-      addAllocated('received', total, paymentWeights(entry.received));
+      addAllocated('put', total, amountWeights(entry.given));
+      addAllocated('received', total, amountWeights(entry.received));
+      break;
+    }
+    case 'pool': {
+      const total = convert(entry.contributions.reduce((acc, line) => acc + line.amount, 0), entry.currency);
+      addAllocated('put', total, amountWeights(entry.contributions));
+      addAllocated('received', total, amountWeights(entry.holders));
       break;
     }
   }
@@ -155,7 +178,7 @@ function entryShares(entry: Entry, trip: Trip, convert: Convert): EntryShare[] {
 export function computeLedger(trip: Trip, people: Person[], entries: Entry[]): Ledger {
   const ids = new Set(people.map((person) => person.id));
   const zeros = () => Object.fromEntries(people.map((person) => [person.id, 0]));
-  const ledger: Ledger = { net: zeros(), spent: zeros(), totalSpent: 0, shares: {}, problems: [] };
+  const ledger: Ledger = { net: zeros(), held: zeros(), spent: zeros(), totalSpent: 0, shares: {}, problems: [] };
   const tripRates = resolveRates(trip, people, entries);
 
   for (const entry of entries) {
@@ -188,6 +211,10 @@ export function computeLedger(trip: Trip, people: Person[], entries: Entry[]): L
       ledger.spent[share.personId] = (ledger.spent[share.personId] ?? 0) + share.received;
       ledger.totalSpent += share.received;
     }
+  }
+  for (const { personId, currency, amount } of computeGroupCash(people, entries).holdings) {
+    const rate = tripRates[currency]?.rate;
+    if (rate) ledger.held[personId] = (ledger.held[personId] ?? 0) + toTripCurrency(amount, currency, trip.currency, rate);
   }
   return ledger;
 }

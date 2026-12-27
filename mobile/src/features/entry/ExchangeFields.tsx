@@ -8,6 +8,7 @@ import type { Draft, DraftErrors } from './draft';
 import { exchangeRateText } from './draftMath';
 import { ErrorText } from './ErrorText';
 import { FlowArrow } from './FlowArrow';
+import type { CashFor } from './PaymentRows';
 import { PaymentRows } from './PaymentRows';
 
 interface ExchangeFieldsProps {
@@ -16,10 +17,12 @@ interface ExchangeFieldsProps {
   suggestions: Currency[];
   errors: DraftErrors;
   autoFocus: boolean;
+  /** Given only when the trip uses group cash. */
+  cashFor?: CashFor;
   onChange: (patch: Partial<Draft>) => void;
 }
 
-export function ExchangeFields({ draft, people, suggestions, errors, autoFocus, onChange }: ExchangeFieldsProps) {
+export function ExchangeFields({ draft, people, suggestions, errors, autoFocus, cashFor, onChange }: ExchangeFieldsProps) {
   const rate = exchangeRateText(draft);
   return (
     <View style={{ gap: space.md }}>
@@ -35,6 +38,8 @@ export function ExchangeFields({ draft, people, suggestions, errors, autoFocus, 
         showsSingleAmount
         autoFocus={autoFocus}
         sharesCurrency
+        cashFor={cashFor}
+        sourceLabel="Paid with"
         onChange={(given) => onChange({ given })}
       />
       <ErrorText message={errors.given} />
@@ -50,6 +55,8 @@ export function ExchangeFields({ draft, people, suggestions, errors, autoFocus, 
         severalLabel="Several people got money"
         showsSingleAmount
         sharesCurrency
+        cashFor={cashFor}
+        sourceLabel="Received as"
         onChange={(received) => onChange({ received })}
       />
       <ErrorText message={errors.received} />

@@ -1,9 +1,18 @@
-import { currencyDecimals, formatAmount, parseAmount, parseRate, validateEntry } from '@splitrek/core';
+import { parseRate, validateEntry } from '@splitrek/core';
 import type {
-  BillItem, Currency, Entry, EntryProblem, Id, Minor, Payment, Person, RateString, Split, Transfer, Trip,
+  BillItem, Currency, Entry, EntryProblem, Holding, Id, Minor, Payment, Person, RateString, Split, Transfer, Trip,
 } from '@splitrek/core';
 
+import { heldAmount } from '../cash/cash.ts';
+import type { CashView } from '../cash/cash.ts';
 import { isValidDate } from './dates.ts';
+import { amountMessage, amountText, errorKey, nextKey, readAmount } from './draftFields.ts';
+import type { DraftErrors } from './draftFields.ts';
+import { newPoolDraft, poolToDraft, readPool, withDefaultHolders } from './poolDraft.ts';
+import type { PoolDraft } from './poolDraft.ts';
+
+export { errorKey, readAmount } from './draftFields.ts';
+export type { DraftErrors } from './draftFields.ts';
 
 export type EntryKind = Entry['kind'];
 export type SplitMode = Split['mode'];
@@ -13,6 +22,9 @@ export interface PaymentDraft {
   personId: Id;
   amount: string;
   currency: Currency;
+  isGroupCash: boolean;
+  /** Until then the source follows from what the person holds. */
+  isSourceChosen: boolean;
 }
 
 export interface ItemDraft {
@@ -32,6 +44,9 @@ export interface Draft {
   /** A transfer uses only the first row, as its giver. */
   payments: PaymentDraft[];
   to: Id;
+  fromGroupCash: boolean;
+  toGroupCash: boolean;
+  pool: PoolDraft;
   given: PaymentDraft[];
   received: PaymentDraft[];
   splitMode: SplitMode;
@@ -48,30 +63,16 @@ export interface EntryIdentity {
   createdAt: number;
 }
 
-export type DraftErrors = Record<string, string>;
-
-export const errorKey = {
-  person: (rowKey: string) => `person:${rowKey}`,
-  amount: (rowKey: string) => `amount:${rowKey}`,
-  itemPeople: (rowKey: string) => `itemPeople:${rowKey}`,
-  weight: (personId: Id) => `weight:${personId}`,
-  exact: (personId: Id) => `exact:${personId}`,
-  rate: (currency: Currency) => `rate:${currency}`,
-};
-
-let lastKey = 0;
-const nextKey = () => `row${++lastKey}`;
-
 export const newPayment = (currency: Currency, personId: Id = ''): PaymentDraft => ({
   key: nextKey(),
   personId,
   amount: '',
   currency,
+  isGroupCash: false,
+  isSourceChosen: false,
 });
 
 export const newItem = (people: Id[] = []): ItemDraft => ({ key: nextKey(), label: '', amount: '', people });
-
-export const readAmount = (text: string, currency: Currency): Minor | null => parseAmount(text, currency);
 
 // Comma-decimal phone keypads have no dot key. "1,250" is ambiguous, so it stays invalid.
 const withDecimalDot = (text: string) => text.trim().replace(/^(0*),(\d+)$|^(\d+),(\d{1,2})$/, '$1$3.$2$4');
@@ -86,7 +87,8 @@ export const readWeight = (text: string): number | null => {
   return /^\d+$/.test(text.trim()) && Number.isSafeInteger(weight) ? weight : null;
 };
 
-const amountText = (amount: Minor, currency: Currency) => formatAmount(amount, currency).replace(/,/g, '');
+const foreignTo = (currency: Currency, currencies: Currency[]): Currency =>
+  currencies.find((candidate) => candidate !== currency) ?? (currency === 'USD' ? 'EUR' : 'USD');
 
 export function newDraft(kind: EntryKind, trip: Trip, people: Person[], currencies: Currency[], date: string): Draft {
   const ids = people.map((person) => person.id);
@@ -101,6 +103,9 @@ export function newDraft(kind: EntryKind, trip: Trip, people: Person[], currenci
     needsInfo: false,
     payments: [newPayment(trip.currency, onlyPerson)],
     to: '',
+    fromGroupCash: false,
+    toGroupCash: false,
+    pool: newPoolDraft(trip.currency, foreignTo(trip.currency, currencies), onlyPerson),
     given: [newPayment(foreign, onlyPerson)],
     received: [newPayment(trip.currency, onlyPerson)],
     splitMode: 'equal',
@@ -117,6 +122,8 @@ const toPaymentDraft = (payment: Payment): PaymentDraft => ({
   personId: payment.personId,
   amount: amountText(payment.amount, payment.currency),
   currency: payment.currency,
+  isGroupCash: payment.isGroupCash ?? false,
+  isSourceChosen: true,
 });
 
 const mapValues = <T, R>(record: Record<string, T>, map: (value: T) => R): Record<string, R> =>
@@ -160,9 +167,13 @@ export function entryToDraft(entry: Entry, trip: Trip, people: Person[]): Draft 
         ...draft,
         payments: [toPaymentDraft({ personId: entry.from, amount: entry.amount, currency: entry.currency })],
         to: entry.to,
+        fromGroupCash: entry.fromGroupCash ?? false,
+        toGroupCash: entry.toGroupCash ?? false,
       };
     case 'exchange':
       return { ...draft, given: entry.given.map(toPaymentDraft), received: entry.received.map(toPaymentDraft) };
+    case 'pool':
+      return { ...draft, pool: poolToDraft(entry, foreignTo(entry.currency, [trip.currency])) };
   }
 }
 
@@ -180,18 +191,58 @@ export const currenciesOf = (payments: { currency: Currency }[]): Currency[] => 
 
 export const isBlankItem = (item: ItemDraft) => item.label.trim() === '' && item.amount.trim() === '';
 
-const amountMessage = (currency: Currency, canBeZero: boolean) => {
-  const decimals = currencyDecimals(currency);
-  const limit = decimals === 0 ? 'without decimals' : `with at most ${decimals} decimals`;
-  return `Enter ${canBeZero ? 'an amount' : 'an amount above 0'}, ${limit}`;
-};
+/** Fills in what the user has not decided yet: which money was used, and who keeps collected cash. */
+export function withDefaults(draft: Draft, holdings: Holding[], lastHolders: Id[]): Draft {
+  const withSource = (row: PaymentDraft): PaymentDraft =>
+    row.isSourceChosen ? row : { ...row, isGroupCash: heldAmount(holdings, row.personId, row.currency) > 0 };
+  const given = draft.given.map(withSource);
+  // Exchanged group cash stays group cash, although nobody holds the new currency yet.
+  const isCashGiven = given.some((row) => row.isGroupCash);
+  return {
+    ...draft,
+    payments: draft.payments.map(withSource),
+    given,
+    received: draft.received.map((row) =>
+      row.isSourceChosen || !isCashGiven ? withSource(row) : { ...row, isGroupCash: row.personId !== '' },
+    ),
+    pool: withDefaultHolders(draft.pool, lastHolders),
+  };
+}
+
+function draftCashChange(draft: Draft, personId: Id, currency: Currency): Minor {
+  const total = (rows: PaymentDraft[], sign: number, isCash = (row: PaymentDraft) => row.isGroupCash) =>
+    rows
+      .filter((row) => row.personId === personId && row.currency === currency && isCash(row))
+      .reduce((acc, row) => acc + sign * (readAmount(row.amount, currency) ?? 0), 0);
+  switch (draft.kind) {
+    case 'expense':
+      return total(draft.payments, -1);
+    case 'refund':
+      return total(draft.payments, 1);
+    case 'exchange':
+      return total(draft.given, -1) + total(draft.received, 1);
+    case 'transfer': {
+      const [payment] = draft.payments;
+      if (!payment) return 0;
+      const received = draft.toGroupCash ? total([{ ...payment, personId: draft.to }], 1, () => true) : 0;
+      return received + total([payment], -1, () => draft.fromGroupCash);
+    }
+    case 'pool':
+      return 0;
+  }
+}
+
+export function draftCashView(draft: Draft, holdings: Holding[], personId: Id, currency: Currency): CashView {
+  const held = heldAmount(holdings, personId, currency);
+  return { held, after: held + draftCashChange(draft, personId, currency) };
+}
 
 function readPayments(rows: PaymentDraft[], whoMessage: string, errors: DraftErrors): Payment[] {
-  return rows.map(({ key, personId, amount: text, currency }) => {
+  return rows.map(({ key, personId, amount: text, currency, isGroupCash }) => {
     const amount = readAmount(text, currency);
     if (!amount) errors[errorKey.amount(key)] = amountMessage(currency, false);
     if (!personId) errors[errorKey.person(key)] = whoMessage;
-    return { personId, amount: amount ?? 0, currency };
+    return { personId, amount: amount ?? 0, currency, ...(isGroupCash && { isGroupCash }) };
   });
 }
 
@@ -275,6 +326,8 @@ function readTransfer(draft: Draft, original: Entry | undefined, errors: DraftEr
     currency: payment?.currency ?? '',
     ...(isSettlement !== undefined && { isSettlement }),
     ...(tripAmount !== undefined && { tripAmount }),
+    ...(draft.fromGroupCash && { fromGroupCash: true }),
+    ...(draft.toGroupCash && { toGroupCash: true }),
   } satisfies Partial<Transfer>;
 }
 
@@ -299,6 +352,8 @@ function readBody(draft: Draft, trip: Trip, original: Entry | undefined, errors:
         given: readPayments(draft.given, 'Choose who gave this money', errors),
         received: readPayments(draft.received, 'Choose who received this money', errors),
       };
+    case 'pool':
+      return readPool(draft.pool, errors);
   }
 }
 
@@ -326,6 +381,10 @@ function problemError(problem: EntryProblem, draft: Draft): [string, string] {
       return [isMixed(draft.given) ? 'given' : 'received', 'Everyone on this side must use the same currency'];
     case 'exchangeNeedsTwoCurrencies':
       return ['received', 'The two sides must be in different currencies'];
+    case 'noHolder':
+      return ['holders', 'Choose who keeps the cash'];
+    case 'holdersTotalMismatch':
+      return ['holders', 'What people keep must add up to the total'];
     case 'unknownPerson':
       return ['form', 'Someone on this entry was removed from the trip. Choose other people'];
     case 'invalidAmount':
@@ -333,7 +392,13 @@ function problemError(problem: EntryProblem, draft: Draft): [string, string] {
   }
 }
 
-const defaultTitles: Partial<Record<EntryKind, string>> = { transfer: 'Transfer', exchange: 'Exchange' };
+export const isHandoverDraft = (draft: Draft) => draft.kind === 'transfer' && draft.fromGroupCash && draft.toGroupCash;
+
+const defaultTitles: Partial<Record<EntryKind, string>> = {
+  transfer: 'Transfer',
+  exchange: 'Exchange',
+  pool: 'Collect cash',
+};
 
 export function draftToEntry(
   draft: Draft,
@@ -343,7 +408,7 @@ export function draftToEntry(
   original?: Entry,
 ): { entry: Entry | null; errors: DraftErrors } {
   const bodyErrors: DraftErrors = {};
-  const title = draft.title.trim() || (defaultTitles[draft.kind] ?? '');
+  const title = draft.title.trim() || (isHandoverDraft(draft) ? 'Cash handover' : (defaultTitles[draft.kind] ?? ''));
   const category = draft.category.trim();
   const note = draft.note.trim();
   const entry: Entry = {

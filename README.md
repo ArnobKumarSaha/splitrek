@@ -30,6 +30,8 @@ Every entry records who put value in and who received it:
 
 A positive net means the person gets money back. Nets always add up to zero. Amounts are stored as whole minor units (cents, poisha), never as floating-point numbers.
 
+Group cash is tracked separately: a few people can bring money at different times, anyone can hold and spend it, and the app shows how much each person should have left. Holding the group's cash never looks like a personal debt.
+
 Exchange rates are chosen in this order: one you set yourself, the average of your group's own exchanges, then a market rate.
 
 ## Checks

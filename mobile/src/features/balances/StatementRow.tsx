@@ -9,7 +9,7 @@ import { space, useTheme } from '@/theme';
 import { dayText } from './date';
 import { lineDetail } from './statement';
 import type { StatementLine } from './statement';
-import { effectText, entryTitle, netColor, netText } from './wording';
+import { effectText, entryTitle, money, netColor, netText } from './wording';
 
 interface StatementRowProps {
   trip: Trip;
@@ -19,12 +19,12 @@ interface StatementRowProps {
 
 export function StatementRow({ trip, line, nameOf }: StatementRowProps) {
   const theme = useTheme();
-  const { entry, put, received, balance } = line;
-  const effect = put - received;
+  const { entry, effect, balance, held } = line;
   const title = entryTitle(entry);
   const date = dayText(entry.date);
   const detail = lineDetail(line, trip, nameOf);
-  const total = `Total so far: ${netText(balance, trip.currency)}`;
+  const holding = held === 0 ? '' : `, holding ${money(held, trip.currency)}`;
+  const total = `Total so far: ${netText(balance, trip.currency)}${holding}`;
   return (
     <Pressable
       accessibilityRole="button"

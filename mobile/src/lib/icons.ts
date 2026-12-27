@@ -9,6 +9,7 @@ export const kindIcons: Record<Entry['kind'], IconName> = {
   transfer: 'arrow-redo',
   exchange: 'swap-horizontal',
   refund: 'return-down-back',
+  pool: 'wallet',
 };
 
 export const categoryIcons: Record<string, IconName> = {
@@ -26,5 +27,6 @@ export const categoryIcons: Record<string, IconName> = {
 
 export function entryIcon(entry: Entry): IconName {
   if (entry.kind === 'transfer' && entry.isSettlement) return 'checkmark-done';
+  if (entry.kind === 'transfer' && entry.fromGroupCash && entry.toGroupCash) return 'hand-right';
   return (entry.category && categoryIcons[entry.category]) || kindIcons[entry.kind];
 }

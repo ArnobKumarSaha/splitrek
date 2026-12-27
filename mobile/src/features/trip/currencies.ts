@@ -34,6 +34,8 @@ function entryCurrencies(entry: Entry): Currency[] {
       return [entry.currency];
     case 'exchange':
       return [...entry.given, ...entry.received].map((payment) => payment.currency);
+    case 'pool':
+      return [entry.currency, ...entry.contributions.flatMap((line) => (line.given ? [line.given.currency] : []))];
   }
 }
 

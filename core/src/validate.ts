@@ -1,4 +1,4 @@
-import type { Entry, Id, Payment, Split } from './types.ts';
+import type { Entry, Id, Payment, Pool, Split } from './types.ts';
 
 export type EntryProblem =
   | 'invalidAmount'
@@ -9,7 +9,9 @@ export type EntryProblem =
   | 'splitNeedsOneCurrency'
   | 'samePerson'
   | 'exchangeSideNeedsOneCurrency'
-  | 'exchangeNeedsTwoCurrencies';
+  | 'exchangeNeedsTwoCurrencies'
+  | 'noHolder'
+  | 'holdersTotalMismatch';
 
 const isPositive = (value: number) => Number.isSafeInteger(value) && value > 0;
 const isShare = (value: number) => Number.isSafeInteger(value) && value >= 0;
@@ -38,6 +40,8 @@ export function entryPeople(entry: Entry): Id[] {
       return [entry.from, entry.to];
     case 'exchange':
       return [...entry.given, ...entry.received].map((payment) => payment.personId);
+    case 'pool':
+      return [...entry.contributions, ...entry.holders].map((line) => line.personId);
   }
 }
 
@@ -69,6 +73,19 @@ function checkSplit(split: Split, payments: Payment[]): EntryProblem[] {
   return problems;
 }
 
+function checkPool({ currency, contributions, holders }: Pool): EntryProblem[] {
+  const problems: EntryProblem[] = [];
+  if (contributions.length === 0) problems.push('noPayer');
+  if (holders.length === 0) problems.push('noHolder');
+  const given = contributions.flatMap((line) => (line.given ? [line.given] : []));
+  if (![...contributions, ...holders, ...given].every((line) => isPositive(line.amount))) problems.push('invalidAmount');
+  if (given.some((line) => line.currency === currency)) problems.push('exchangeNeedsTwoCurrencies');
+  if (sum(contributions.map((line) => line.amount)) !== sum(holders.map((line) => line.amount))) {
+    problems.push('holdersTotalMismatch');
+  }
+  return problems;
+}
+
 export function validateEntry(entry: Entry, people: ReadonlySet<Id>): EntryProblem[] {
   const problems: EntryProblem[] = [];
   switch (entry.kind) {
@@ -90,6 +107,7 @@ export function validateEntry(entry: Entry, people: ReadonlySet<Id>): EntryProbl
       break;
     }
   }
+  if (entry.kind === 'pool') problems.push(...checkPool(entry));
   if (entryPeople(entry).some((id) => !people.has(id))) problems.push('unknownPerson');
   return [...new Set(problems)];
 }

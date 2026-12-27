@@ -7,14 +7,14 @@ import { EntryForm } from '@/features/entry/EntryForm';
 import { kindOptions } from '@/features/entry/kinds';
 import { useTrip } from '@/store/tripStore';
 
-type Params = { tripId: string; entryId: string; kind?: string };
+type Params = { tripId: string; entryId: string; kind?: string; handover?: string; to?: string; date?: string };
 
 export default function EntryScreen() {
   const params = useLocalSearchParams<Params>();
   return <EntryLoader key={`${params.tripId}/${params.entryId}`} {...params} />;
 }
 
-function EntryLoader({ tripId, entryId, kind }: Params) {
+function EntryLoader({ tripId, entryId, kind, handover, to, date }: Params) {
   const state = useTrip(tripId);
   // Kept from the first render, so deleting the entry does not swap the form out before the screen closes.
   const [original] = useState<Entry | undefined>(() => state?.entries.find((entry) => entry.id === entryId));
@@ -33,13 +33,16 @@ function EntryLoader({ tripId, entryId, kind }: Params) {
   if (!original && state.people.length === 0) {
     return <Unavailable message="Add people to the trip before logging money." label="Go back" onPress={leave} />;
   }
+  const initialKind =
+    handover === '1' ? 'transfer' : kind === 'pool' ? kind : (kindOptions.find((option) => option.value === kind)?.value ?? 'expense');
   return (
     <EntryForm
       trip={state.trip}
       people={state.people}
       entries={state.entries}
       original={original}
-      initialKind={kindOptions.find((option) => option.value === kind)?.value ?? 'expense'}
+      initialKind={initialKind}
+      start={{ isHandover: handover === '1', to: state.people.find((person) => person.id === to)?.id, date }}
       onDone={leave}
     />
   );
