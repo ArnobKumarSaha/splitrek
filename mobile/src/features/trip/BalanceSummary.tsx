@@ -1,17 +1,15 @@
 import type { Ledger, Person, Trip } from '@splitrek/core';
+import { router } from 'expo-router';
 import { View } from 'react-native';
 
-import { Card, Txt } from '@/components/ui';
-import { space } from '@/theme';
+import { Button, Card, Txt } from '@/components/ui';
 
 import { money } from './entryText';
-
-function balanceText(net: number, currency: string): string {
-  if (net === 0) return 'Settled';
-  return net > 0 ? `gets ${money(net, currency)}` : `owes ${money(-net, currency)}`;
-}
+import { PersonBalance } from './PersonBalance';
+import { UncountedNote } from './UncountedNote';
 
 export function BalanceSummary({ trip, people, ledger }: { trip: Trip; people: Person[]; ledger: Ledger }) {
+  const uncounted = new Set(ledger.problems.map((problem) => problem.entryId)).size;
   return (
     <Card>
       <View>
@@ -20,19 +18,18 @@ export function BalanceSummary({ trip, people, ledger }: { trip: Trip; people: P
         </Txt>
         <Txt variant="title">{money(ledger.totalSpent, trip.currency)}</Txt>
       </View>
-      <View style={{ gap: space.sm }}>
-        {people.map((person) => {
-          const net = ledger.net[person.id] ?? 0;
-          return (
-            <View key={person.id} style={{ flexDirection: 'row', gap: space.md }}>
-              <View style={{ flex: 1 }}>
-                <Txt lines={1}>{person.name}</Txt>
-              </View>
-              <Txt color={net > 0 ? 'positive' : net < 0 ? 'negative' : 'muted'}>{balanceText(net, trip.currency)}</Txt>
-            </View>
-          );
-        })}
+      <UncountedNote uncounted={uncounted} />
+      <View>
+        {people.map((person) => (
+          <PersonBalance key={person.id} person={person} net={ledger.net[person.id] ?? 0} currency={trip.currency} />
+        ))}
       </View>
+      <Button
+        kind="secondary"
+        icon="checkmark-done"
+        label="Settle up"
+        onPress={() => router.push({ pathname: '/trip/[tripId]/balances', params: { tripId: trip.id } })}
+      />
     </Card>
   );
 }

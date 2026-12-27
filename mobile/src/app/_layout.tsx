@@ -1,20 +1,24 @@
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { useColorScheme } from 'react-native';
 
 import { Button, Screen, Txt } from '@/components/ui';
+import { loadThemePreference } from '@/store/themeStore';
 import { loadTrips } from '@/store/tripStore';
+import { useIsDark, useTheme } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
-  const isDark = useColorScheme() === 'dark';
+  const isDark = useIsDark();
+  const theme = useTheme();
+  const base = isDark ? DarkTheme : DefaultTheme;
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [error, setError] = useState('');
 
   const load = () =>
-    loadTrips()
+    Promise.all([loadThemePreference(), loadTrips()])
       .then(() => setStatus('ready'))
       .catch((cause: unknown) => {
         setError(String(cause));
@@ -37,9 +41,14 @@ export default function RootLayout() {
     );
   }
   return (
-    <ThemeProvider value={isDark ? DarkTheme : DefaultTheme}>
-      <Stack screenOptions={{ headerBackButtonDisplayMode: 'minimal' }}>
-        <Stack.Screen name="index" options={{ title: 'Trips' }} />
+    <ThemeProvider
+      value={{
+        ...base,
+        colors: { ...base.colors, primary: theme.primary, background: theme.background, card: theme.background, text: theme.text, border: theme.border },
+      }}>
+      <StatusBar style={isDark ? 'light' : 'dark'} />
+      <Stack screenOptions={{ headerBackButtonDisplayMode: 'minimal', headerShadowVisible: false }}>
+        <Stack.Screen name="index" options={{ title: 'Splitrek' }} />
       </Stack>
     </ThemeProvider>
   );

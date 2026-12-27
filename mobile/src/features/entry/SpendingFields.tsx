@@ -1,16 +1,14 @@
 import type { Currency, Entry, Person, Trip } from '@splitrek/core';
 
-import { Txt } from '@/components/ui';
-
 import { currenciesOf } from './draft';
 import type { Draft, DraftErrors, EntryIdentity } from './draft';
-import { money, previewShares, totalsByCurrency } from './draftMath';
-import type { SharePreview } from './draftMath';
+import { previewShares } from './draftMath';
 import { PaymentRows } from './PaymentRows';
 import { RateFields } from './RateFields';
 import type { KnownRates } from './RateFields';
 import { Section } from './Section';
 import { SplitFields } from './SplitFields';
+import { splitSummary } from './splitSummary';
 
 interface SpendingFieldsProps {
   draft: Draft;
@@ -22,18 +20,6 @@ interface SpendingFieldsProps {
   knownRates: KnownRates;
   errors: DraftErrors;
   onChange: (patch: Partial<Draft>) => void;
-}
-
-function splitSummary(draft: Draft, people: Person[], preview: SharePreview | null): string {
-  if (draft.splitMode === 'exact') return 'Exact amounts';
-  if (draft.splitMode === 'weights') return 'By shares';
-  if (draft.splitMode === 'items') return 'Item by item';
-  const count = draft.equalPeople.length;
-  const who = count === people.length ? `everyone (${count})` : `${count} of ${people.length} people`;
-  const amounts = preview ? [...new Set(Object.values(preview.amounts))] : [];
-  if (!preview || amounts.length === 0) return `Equally between ${who}`;
-  const about = amounts.length > 1 ? 'about ' : '';
-  return `Equally between ${who}, ${about}${money(Math.max(...amounts), preview.currency)} each`;
 }
 
 const splitErrorKeys = /^(split$|weight:|exact:|itemPeople:)/;
@@ -55,19 +41,14 @@ export function SpendingFields(props: SpendingFieldsProps) {
         suggestions={suggestions}
         errors={errors}
         whoLabel={isRefund ? 'Who got the money back' : 'Paid by'}
+        rowLabel={isRefund ? 'Receiver' : 'Payer'}
         amountLabel="Amount"
-        addLabel={isRefund ? 'Add another person' : 'Add payer'}
+        severalLabel={isRefund ? 'Several people got it' : 'Several people paid'}
         onChange={(payments) => onChange({ payments })}
       />
-      {draft.payments.length > 1 ? (
-        <Txt bold>
-          {`Total: ${totalsByCurrency(draft.payments)
-            .map((total) => money(total.amount, total.currency))
-            .join(' + ')}`}
-        </Txt>
-      ) : null}
       <Section
-        title={isRefund ? 'Refund goes to' : 'Split'}
+        title={isRefund ? 'Split the refund' : 'Split'}
+        icon="pie-chart"
         summary={splitSummary(draft, people, preview)}
         startOpen={!isDefaultSplit}
         hasError={isSplitError}>
@@ -76,6 +57,7 @@ export function SpendingFields(props: SpendingFieldsProps) {
       {foreign.length > 0 ? (
         <Section
           title="Exchange rate"
+          icon="trending-up"
           summary={foreign
             .map((currency) => {
               if (draft.rates[currency]?.trim()) return `${currency}: own rate`;

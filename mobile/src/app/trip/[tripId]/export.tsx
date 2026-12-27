@@ -1,35 +1,24 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
+import { View } from 'react-native';
 
-import { Button, Card, Screen, Txt } from '@/components/ui';
-import { deliverFile, deliverVerb } from '@/features/backup/deliverFile';
+import { Icon, Screen, Txt } from '@/components/ui';
+import { deliverFile } from '@/features/backup/deliverFile';
+import { ExportOption } from '@/features/backup/ExportOption';
 import { tripFile } from '@/features/backup/tripFiles';
 import type { ExportFormat } from '@/features/backup/tripFiles';
 import { ProblemList } from '@/features/balances/ProblemList';
 import { tripBalances } from '@/features/balances/settlement';
 import { TripMissing } from '@/features/balances/TripMissing';
 import { errorText } from '@/features/balances/wording';
+import type { IconName } from '@/lib/icons';
 import { getEvents, useTrip } from '@/store/tripStore';
+import { space } from '@/theme';
 
-const options: { format: ExportFormat; title: string; description: string; button: string }[] = [
-  {
-    format: 'xlsx',
-    title: 'Spreadsheet',
-    description: 'Excel file with entries, balances and payments. Also opens in Google Sheets and LibreOffice.',
-    button: 'XLSX',
-  },
-  {
-    format: 'csv',
-    title: 'Plain table',
-    description: 'CSV file with one row per entry.',
-    button: 'CSV',
-  },
-  {
-    format: 'json',
-    title: 'Backup',
-    description: 'The whole trip with its edit history. Import it on another phone, or on this one if the app is reinstalled.',
-    button: 'backup',
-  },
+const options: { format: ExportFormat; icon: IconName; title: string; description: string }[] = [
+  { format: 'xlsx', icon: 'grid', title: 'Excel', description: 'Entries, balances and payments. Opens in Google Sheets too.' },
+  { format: 'csv', icon: 'list', title: 'CSV', description: 'A plain table with one row per entry.' },
+  { format: 'json', icon: 'archive', title: 'Backup', description: 'The whole trip, to import on another phone.' },
 ];
 
 export default function ExportScreen() {
@@ -56,23 +45,26 @@ export default function ExportScreen() {
   return (
     <Screen>
       <Stack.Screen options={{ title: 'Export' }} />
-      <Txt color="muted">{`Files contain the names and spending of everyone in ${trip.name}.`}</Txt>
-      {options.map(({ format, title, description, button }) => (
-        <Card key={format}>
-          <Txt variant="heading">{title}</Txt>
-          <Txt color="muted">{description}</Txt>
-          <Button
-            label={`${deliverVerb} ${button}`}
-            kind="secondary"
-            busy={busy === format}
-            disabled={busy !== undefined}
-            onPress={() => deliver(format)}
-          />
-          {failure?.format === format ? (
-            <Txt color="negative">{`Could not export the file: ${failure.message}`}</Txt>
-          ) : null}
-        </Card>
+      {options.map(({ format, icon, title, description }) => (
+        <ExportOption
+          key={format}
+          icon={icon}
+          title={title}
+          description={description}
+          isBusy={busy === format}
+          isDisabled={busy !== undefined}
+          error={failure?.format === format ? `Could not export the file: ${failure.message}` : ''}
+          onPress={() => deliver(format)}
+        />
       ))}
+      <View style={{ flexDirection: 'row', gap: space.sm, paddingHorizontal: space.sm }}>
+        <Icon name="lock-closed" size={18} color="muted" />
+        <View style={{ flex: 1 }}>
+          <Txt variant="small" color="muted">
+            {`Files contain the names and spending of everyone in ${trip.name}. Share them only with people you trust.`}
+          </Txt>
+        </View>
+      </View>
       {problems.length > 0 ? (
         <ProblemList trip={trip} entries={state.entries} problems={problems} heading="Missing from the totals" />
       ) : null}

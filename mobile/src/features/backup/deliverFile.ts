@@ -1,9 +1,12 @@
 import { File, Paths } from 'expo-file-system';
 import { isAvailableAsync, shareAsync } from 'expo-sharing';
 
+import type { IconName } from '@/lib/icons';
+
 import type { ExportFile } from './exportFile';
 
 export const deliverVerb = 'Share';
+export const deliverIcon: IconName = 'share-outline';
 
 export async function deliverFile({ name, mimeType, content }: ExportFile): Promise<void> {
   if (!(await isAvailableAsync())) throw new Error('Sharing is not available on this device.');

@@ -1,9 +1,11 @@
 import type { Currency } from '@splitrek/core';
 import { useState } from 'react';
+import { View } from 'react-native';
 
-import { Button, Card } from '@/components/ui';
+import { Button } from '@/components/ui';
+import { space } from '@/theme';
 
-import { isCurrencyCode } from './currencies';
+import { currencyCodeError } from './currencies';
 import { CurrencyInput } from './CurrencyInput';
 import { ErrorText } from './ErrorText';
 import { useAction } from './useAction';
@@ -18,20 +20,14 @@ interface CurrencySettingProps {
 export function CurrencySetting({ label, hint, value, onSave }: CurrencySettingProps) {
   const [draft, setDraft] = useState(value);
   const { busy, error, run } = useAction();
-  const isValid = isCurrencyCode(draft);
+  const invalid = currencyCodeError(draft);
   return (
-    <Card>
-      <CurrencyInput
-        label={label}
-        hint={hint}
-        value={draft}
-        onChange={setDraft}
-        error={isValid ? undefined : 'Enter 3 letters, for example USD'}
-      />
-      {isValid && draft !== value ? (
+    <View style={{ gap: space.md }}>
+      <CurrencyInput label={label} hint={hint} value={draft} onChange={setDraft} error={invalid} />
+      {!invalid && draft !== value ? (
         <Button label={`Change to ${draft}`} busy={busy} onPress={() => run(() => onSave(draft))} />
       ) : null}
       <ErrorText message={error} />
-    </Card>
+    </View>
   );
 }

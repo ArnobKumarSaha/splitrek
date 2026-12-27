@@ -4,7 +4,7 @@ import { getLocales } from 'expo-localization';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, Field, Txt } from '@/components/ui';
+import { Button, IconButton, NumberField, Txt } from '@/components/ui';
 import { toPlainDecimal } from '@/lib/marketRates';
 import { space } from '@/theme';
 
@@ -50,13 +50,12 @@ export function RateSetting({ trip, currency, effective }: RateSettingProps) {
     const isValid = parseRate(rate) !== null;
     return (
       <View style={{ gap: space.sm }}>
-        <Field
+        <NumberField
           label={`1 ${currency} in ${trip.currency}`}
           value={draft}
           onChangeText={setDraft}
           autoFocus
           selectTextOnFocus
-          keyboardType="decimal-pad"
           error={draft && !isValid ? 'Enter a number above 0, for example 299 or 0.405' : undefined}
         />
         <Columns>
@@ -67,24 +66,33 @@ export function RateSetting({ trip, currency, effective }: RateSettingProps) {
       </View>
     );
   }
+  const isManual = Boolean(trip.manualRates[currency]);
   return (
     <View style={{ gap: space.sm }}>
-      <View>
-        <Txt>{effective ? `1 ${currency} = ${current} ${trip.currency}` : `1 ${currency} = no rate yet`}</Txt>
-        <Txt variant="small" color={effective ? 'muted' : 'negative'}>
-          {effective ? sourceLabels[effective.source] : 'Fetch market rates or set one yourself'}
-        </Txt>
-      </View>
-      <Columns>
-        <Button
-          kind="secondary"
-          label={trip.manualRates[currency] ? `Edit ${currency} rate` : `Set ${currency} rate`}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Txt bold>{effective ? `1 ${currency} = ${current} ${trip.currency}` : `1 ${currency} = no rate yet`}</Txt>
+          <Txt variant="small" color={effective ? 'muted' : 'negative'}>
+            {effective ? sourceLabels[effective.source] : 'Fetch market rates or set one yourself'}
+          </Txt>
+        </View>
+        <IconButton
+          icon="pencil"
+          color="primary"
+          label={isManual ? `Edit ${currency} rate` : `Set ${currency} rate`}
           onPress={() => setDraft(trip.manualRates[currency] ?? current)}
         />
-        {trip.manualRates[currency] ? (
-          <Button kind="secondary" label="Clear mine" busy={busy} onPress={() => save(null)} />
-        ) : null}
-      </Columns>
+      </View>
+      {isManual ? (
+        <Button
+          kind="secondary"
+          icon="refresh"
+          label="Stop using my rate"
+          spokenLabel={`Stop using my ${currency} rate`}
+          busy={busy}
+          onPress={() => save(null)}
+        />
+      ) : null}
       <ErrorText message={error} />
     </View>
   );

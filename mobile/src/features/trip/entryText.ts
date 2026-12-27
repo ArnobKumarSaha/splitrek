@@ -81,15 +81,3 @@ export function problemText(problem: LedgerProblem): string {
       return 'Both sides of the exchange use the same currency';
   }
 }
-
-export function dayLabel(date: string): string {
-  const day = new Date(`${date}T00:00:00Z`);
-  if (Number.isNaN(day.getTime())) return date;
-  return day.toLocaleDateString(undefined, {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC',
-  });
-}

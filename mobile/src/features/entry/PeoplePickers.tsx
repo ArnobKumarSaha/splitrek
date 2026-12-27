@@ -1,10 +1,9 @@
 import type { Id, Person } from '@splitrek/core';
-import { View } from 'react-native';
 
-import { Chip, Row, Txt } from '@/components/ui';
-import { space } from '@/theme';
+import { Chip, Row } from '@/components/ui';
 
-import { ErrorText } from './ErrorText';
+import { Group } from './Group';
+import { PersonChip } from './PersonChip';
 
 interface PersonPickerProps {
   label: string;
@@ -16,22 +15,18 @@ interface PersonPickerProps {
 
 export function PersonPicker({ label, people, value, onChange, error }: PersonPickerProps) {
   return (
-    <View accessibilityLabel={label} style={{ gap: space.sm }}>
-      <Txt variant="small" color="muted">
-        {label}
-      </Txt>
+    <Group label={label} error={error}>
       <Row wrap>
         {people.map((person) => (
-          <Chip
+          <PersonChip
             key={person.id}
-            label={person.name}
-            selected={person.id === value}
+            person={person}
+            isSelected={person.id === value}
             onPress={() => onChange(person.id)}
           />
         ))}
       </Row>
-      <ErrorText message={error} />
-    </View>
+    </Group>
   );
 }
 
@@ -48,26 +43,23 @@ export function PeopleToggle({ label, people, value, onChange, error }: PeopleTo
   const toggle = (personId: Id) =>
     onChange(value.includes(personId) ? value.filter((id) => id !== personId) : [...value, personId]);
   return (
-    <View accessibilityLabel={label} style={{ gap: space.sm }}>
-      <Txt variant="small" color="muted">
-        {label}
-      </Txt>
+    <Group label={label} error={error}>
       <Row wrap>
         <Chip
           label="Everyone"
+          icon={isEveryone ? 'checkmark-circle' : 'people'}
           selected={isEveryone}
           onPress={() => onChange(isEveryone ? [] : people.map((person) => person.id))}
         />
         {people.map((person) => (
-          <Chip
+          <PersonChip
             key={person.id}
-            label={person.name}
-            selected={value.includes(person.id)}
+            person={person}
+            isSelected={value.includes(person.id)}
             onPress={() => toggle(person.id)}
           />
         ))}
       </Row>
-      <ErrorText message={error} />
-    </View>
+    </Group>
   );
 }

@@ -4,38 +4,27 @@ import { Stack } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, Card, Field, Screen, Txt } from '@/components/ui';
+import { Button, Card, Field, Icon, Screen, Txt } from '@/components/ui';
 import { newId, removeEntry, saveEntry } from '@/store/tripStore';
 import { space } from '@/theme';
 
+import { CategoryPicker } from './CategoryPicker';
 import { DateField } from './DateField';
 import { localToday } from './dates';
 import { DeleteEntry } from './DeleteEntry';
 import { DetailsFields } from './DetailsFields';
-import { draftToEntry, entryToDraft, newDraft } from './draft';
+import { draftToEntry, entryToDraft, errorSummary, newDraft } from './draft';
 import type { Draft, EntryKind } from './draft';
 import { missingRates, suggestCurrencies } from './draftMath';
 import { ErrorText } from './ErrorText';
 import { ExchangeFields } from './ExchangeFields';
+import { kindOptions, kindTexts } from './kinds';
+import { MainAmount } from './MainAmount';
+import { OptionGrid } from './OptionGrid';
 import { Section } from './Section';
-import { Segmented } from './Segmented';
 import { SpendingFields } from './SpendingFields';
 import { TransferFields } from './TransferFields';
 import { useSubmit } from './useSubmit';
-
-export const entryKinds: { value: EntryKind; label: string }[] = [
-  { value: 'expense', label: 'Expense' },
-  { value: 'transfer', label: 'Transfer' },
-  { value: 'exchange', label: 'Exchange' },
-  { value: 'refund', label: 'Refund' },
-];
-
-const titleHints: Record<EntryKind, string> = {
-  expense: 'e.g. Dinner',
-  refund: 'e.g. Hotel deposit',
-  transfer: 'Transfer',
-  exchange: 'Exchange',
-};
 
 interface EntryFormProps {
   trip: Trip;
@@ -75,9 +64,11 @@ export function EntryForm({ trip, people, entries, original, initialKind, onDone
   const missing = missingRates(draft, trip, knownRates, original);
   const usedCategories = [...entries.map((entry) => entry.category ?? ''), draft.category].filter(Boolean);
   const isSpending = draft.kind === 'expense' || draft.kind === 'refund';
+  const text = kindTexts[draft.kind];
   const detailsSummary =
-    [draft.category, draft.note.trim(), draft.needsInfo ? 'Needs info' : ''].filter(Boolean).join(', ') ||
-    'Category, note, needs info';
+    [isSpending ? '' : draft.category, draft.note.trim(), draft.needsInfo ? 'Needs info' : '']
+      .filter(Boolean)
+      .join(', ') || (isSpending ? 'Add a note, or mark it as unclear' : 'Add a note or category, or mark it as unclear');
 
   const save = () => {
     const { entry } = result;
@@ -90,8 +81,8 @@ export function EntryForm({ trip, people, entries, original, initialKind, onDone
 
   const footer = (
     <View style={{ gap: space.sm }}>
-      <ErrorText message={failure || (hasErrors ? (errors.form ?? 'Fix the fields marked in red') : '')} />
-      <Button label="Save" onPress={save} busy={isBusy} />
+      <ErrorText message={failure || (hasErrors ? errorSummary(errors) : '')} />
+      <Button label={`Save ${draft.kind}`} icon="checkmark" onPress={save} busy={isBusy} />
     </View>
   );
 
@@ -99,22 +90,46 @@ export function EntryForm({ trip, people, entries, original, initialKind, onDone
     <Screen footer={footer}>
       <Stack.Screen options={{ title: `${original ? 'Edit' : 'New'} ${draft.kind}` }} />
       {original ? null : (
-        <Segmented
-          label="Entry type"
-          options={entryKinds}
-          value={draft.kind}
-          onChange={(kind) => {
-            change({ kind });
-            setShowErrors(false);
-          }}
+        <View style={{ gap: space.sm }}>
+          <OptionGrid
+            label="Entry type"
+            options={kindOptions}
+            value={draft.kind}
+            columns={4}
+            onChange={(kind) => {
+              change({ kind });
+              setShowErrors(false);
+            }}
+          />
+          <Txt variant="small" color="muted" align="center">
+            {text.meaning}
+          </Txt>
+        </View>
+      )}
+      {draft.kind === 'exchange' ? (
+        <ExchangeFields
+          draft={draft}
+          people={choices}
+          suggestions={suggestions}
+          errors={errors}
+          autoFocus={!original}
+          onChange={change}
+        />
+      ) : (
+        <MainAmount
+          draft={draft}
+          trip={trip}
+          original={original}
+          suggestions={suggestions}
+          errors={errors}
+          onChange={change}
         />
       )}
       <Field
-        label={isSpending ? 'Title' : 'Title (optional)'}
-        placeholder={titleHints[draft.kind]}
+        label={text.titleLabel}
+        placeholder={text.titleHint}
         value={draft.title}
         onChangeText={(title) => change({ title })}
-        autoFocus={!original && isSpending}
         error={errors.title}
       />
       {isSpending ? (
@@ -131,37 +146,34 @@ export function EntryForm({ trip, people, entries, original, initialKind, onDone
         />
       ) : null}
       {draft.kind === 'transfer' ? (
-        <TransferFields
-          draft={draft}
-          trip={trip}
-          original={original}
-          people={choices}
-          suggestions={suggestions}
-          errors={errors}
-          onChange={change}
-        />
-      ) : null}
-      {draft.kind === 'exchange' ? (
-        <ExchangeFields draft={draft} people={choices} suggestions={suggestions} errors={errors} onChange={change} />
+        <TransferFields draft={draft} people={choices} errors={errors} onChange={change} />
       ) : null}
       {missing.length > 0 ? (
         <Card tone="warning">
-          <Txt variant="small">
-            {`No rate from ${missing.join(' or ')} to ${trip.currency} yet. You can save now, but this entry stays out of the balances until there is a rate.`}
-          </Txt>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+            <Icon name="warning" color="onWarning" />
+            <View style={{ flex: 1 }}>
+              <Txt variant="small" color="onWarning">
+                {`No rate from ${missing.join(' or ')} to ${trip.currency} yet. You can save now, but this entry stays out of the balances until there is a rate.`}
+              </Txt>
+            </View>
+          </View>
         </Card>
       ) : null}
-      <Section
-        title="Date"
-        summary={draft.date === localToday() ? `Today, ${draft.date}` : draft.date}
-        hasError={Boolean(errors.date)}>
-        <DateField value={draft.date} onChange={(date) => change({ date })} error={errors.date} />
-      </Section>
-      <Section title="Details" summary={detailsSummary} startOpen={draft.needsInfo}>
-        <DetailsFields draft={draft} usedCategories={usedCategories} onChange={change} />
+      {isSpending ? (
+        <CategoryPicker
+          value={draft.category}
+          usedCategories={usedCategories}
+          onChange={(category) => change({ category })}
+        />
+      ) : null}
+      <DateField value={draft.date} onChange={(date) => change({ date })} error={errors.date} />
+      <Section title="More details" icon="document-text" summary={detailsSummary} startOpen={draft.needsInfo}>
+        <DetailsFields draft={draft} usedCategories={isSpending ? undefined : usedCategories} onChange={change} />
       </Section>
       {original ? (
         <DeleteEntry
+          kind={original.kind}
           disabled={isBusy}
           onDelete={() => void submit('Could not delete', () => removeEntry(original))}
         />

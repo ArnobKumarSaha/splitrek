@@ -2,13 +2,14 @@ import { entryPeople } from '@splitrek/core';
 import type { Entry, Id, Person } from '@splitrek/core';
 import { useState } from 'react';
 
-import { Button, Card, Field, Txt } from '@/components/ui';
+import { Button, Field } from '@/components/ui';
 import { newId, savePerson } from '@/store/tripStore';
 
 import { count } from './entryText';
 import { ErrorText } from './ErrorText';
 import { nameError } from './names';
 import { PersonSetting } from './PersonSetting';
+import { SettingsSection } from './SettingsSection';
 import { useAction } from './useAction';
 
 function removalBlock(person: Person, people: Person[], entries: Entry[]): string | undefined {
@@ -30,8 +31,7 @@ export function PeopleSetting({ tripId, people, entries }: { tripId: Id; people:
       setName('');
     });
   return (
-    <Card>
-      <Txt variant="heading">People</Txt>
+    <SettingsSection icon="people-outline" title="People">
       {people.map((person) => (
         <PersonSetting
           key={person.id}
@@ -48,10 +48,15 @@ export function PeopleSetting({ tripId, people, entries }: { tripId: Id; people:
         autoCapitalize="words"
         autoCorrect={false}
         maxLength={40}
+        returnKeyType="done"
+        submitBehavior="submit"
+        onSubmitEditing={() => {
+          if (name && !invalid && !busy) void add();
+        }}
         error={invalid}
       />
-      {name ? <Button label="Add person" disabled={Boolean(invalid)} busy={busy} onPress={add} /> : null}
+      {name ? <Button icon="person-add" label="Add person" disabled={Boolean(invalid)} busy={busy} onPress={add} /> : null}
       <ErrorText message={error} />
-    </Card>
+    </SettingsSection>
   );
 }

@@ -1,31 +1,48 @@
+import { rateToNumber } from '@splitrek/core';
+import type { RateSource } from '@splitrek/core';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, Card, Txt } from '@/components/ui';
-import { newId, saveEntry } from '@/store/tripStore';
+import { Button, Txt } from '@/components/ui';
 import { space } from '@/theme';
 
-import { localDate } from './date';
+import { AllSettled } from './AllSettled';
+import { Notice } from './Notice';
+import { PaymentCard } from './PaymentCard';
 import type { PlannedPayment, TripBalances } from './settlement';
-import { errorText, money, nameLookup } from './wording';
+import { nameLookup } from './wording';
+
+const sourceTexts: Record<RateSource, string> = {
+  manual: 'set by you',
+  exchange: 'from your own exchanges',
+  market: 'market rate',
+};
 
 const paymentKey = (payment: PlannedPayment) => `${payment.from}-${payment.to}-${payment.tripAmount}`;
 
-export function SettleUp({ balances }: { balances: TripBalances }) {
-  const { trip, people, payments, isMissingSettlementRate } = balances;
+export function SettleUp({ balances, hasEntries }: { balances: TripBalances; hasEntries: boolean }) {
+  const { trip, people, payments, settlementRate, isMissingSettlementRate } = balances;
   const [confirming, setConfirming] = useState<string>();
   const nameOf = nameLookup(people);
+  if (payments.length === 0) return <AllSettled hasEntries={hasEntries} />;
 
   return (
     <View style={{ gap: space.md }}>
-      <Txt variant="heading">Settle up</Txt>
-      {payments.length === 0 ? <Txt color="muted">Everyone is settled. No payments needed.</Txt> : null}
-      {isMissingSettlementRate && payments.length > 0 ? (
-        <Card tone="warning">
-          <Txt>
-            {`No exchange rate for ${trip.settlementCurrency}, so payments are in ${trip.currency}. Add a ${trip.settlementCurrency} rate to the trip to settle in ${trip.settlementCurrency}.`}
-          </Txt>
-        </Card>
+      <Txt variant="heading">
+        {payments.length === 1 ? '1 payment settles everything' : `${payments.length} payments settle everything`}
+      </Txt>
+      {isMissingSettlementRate ? (
+        <Notice
+          heading={`No ${trip.settlementCurrency} rate yet`}
+          text={`Payments are shown in ${trip.currency}. Add a rate to pay in ${trip.settlementCurrency}.`}>
+          <Button
+            label={`Add ${trip.settlementCurrency} rate`}
+            icon="swap-horizontal"
+            kind="secondary"
+            onPress={() => router.push(`/trip/${trip.id}/settings`)}
+          />
+        </Notice>
       ) : null}
       {payments.map((payment) => {
         const key = paymentKey(payment);
@@ -43,73 +60,11 @@ export function SettleUp({ balances }: { balances: TripBalances }) {
           />
         );
       })}
+      {settlementRate ? (
+        <Txt variant="small" color="muted" align="center">
+          {`1 ${trip.settlementCurrency} = ${Number(rateToNumber(settlementRate.rate).toPrecision(6))} ${trip.currency} (${sourceTexts[settlementRate.source]})`}
+        </Txt>
+      ) : null}
     </View>
-  );
-}
-
-interface PaymentCardProps {
-  payment: PlannedPayment;
-  tripId: string;
-  tripCurrency: string;
-  from: string;
-  to: string;
-  isConfirming: boolean;
-  onAsk: () => void;
-  onClose: () => void;
-}
-
-function PaymentCard({ payment, tripId, tripCurrency, from, to, isConfirming, onAsk, onClose }: PaymentCardProps) {
-  const [isSaving, setIsSaving] = useState(false);
-  const [error, setError] = useState('');
-  const amount = money(payment.amount, payment.currency);
-
-  const markPaid = async () => {
-    setIsSaving(true);
-    setError('');
-    const now = new Date();
-    try {
-      await saveEntry({
-        id: newId(),
-        tripId,
-        kind: 'transfer',
-        date: localDate(now),
-        createdAt: now.getTime(),
-        title: 'Settlement',
-        from: payment.from,
-        to: payment.to,
-        amount: payment.amount,
-        currency: payment.currency,
-        tripAmount: payment.tripAmount,
-        isSettlement: true,
-      });
-      onClose();
-    } catch (cause) {
-      setError(`Could not save the payment: ${errorText(cause)}`);
-    }
-    setIsSaving(false);
-  };
-
-  return (
-    <Card>
-      <View style={{ gap: space.xs }}>
-        <Txt>{`${from} pays ${to}`}</Txt>
-        <Txt variant="heading">{amount}</Txt>
-        {payment.currency === tripCurrency ? null : (
-          <Txt variant="small" color="muted">
-            {`Worth ${money(payment.tripAmount, tripCurrency)}`}
-          </Txt>
-        )}
-      </View>
-      {isConfirming ? (
-        <View accessibilityLiveRegion="polite" style={{ gap: space.sm }}>
-          <Txt>{`Has ${from} already given ${to} ${amount}? This records the payment.`}</Txt>
-          <Button label="Yes, record payment" busy={isSaving} onPress={markPaid} />
-          <Button label="Cancel" kind="secondary" disabled={isSaving} onPress={onClose} />
-        </View>
-      ) : (
-        <Button label="Mark as paid" spokenLabel={`Mark ${from} to ${to} as paid`} kind="secondary" onPress={onAsk} />
-      )}
-      {error ? <Txt color="negative">{error}</Txt> : null}
-    </Card>
   );
 }

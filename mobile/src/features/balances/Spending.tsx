@@ -1,23 +1,42 @@
-import { Card, ListRow, Txt } from '@/components/ui';
+import { View } from 'react-native';
 
+import { Card, Txt } from '@/components/ui';
+import { space } from '@/theme';
+
+import { ShareBar } from './Bars';
+import { PersonRow } from './PersonRow';
 import type { TripBalances } from './settlement';
 import { money } from './wording';
 
 export function Spending({ balances: { trip, people, ledger } }: { balances: TripBalances }) {
+  const largest = Math.max(0, ...people.map((person) => ledger.spent[person.id] ?? 0));
   return (
     <Card>
       <Txt variant="heading">Spending</Txt>
+      <View>
+        <Txt variant="small" color="muted">
+          Whole trip
+        </Txt>
+        <Txt variant="title">{money(ledger.totalSpent, trip.currency)}</Txt>
+      </View>
       <Txt variant="small" color="muted">
-        What each person used, whoever paid for it.
+        Each person’s share of the costs, whoever paid.
       </Txt>
-      {people.map((person) => (
-        <ListRow
-          key={person.id}
-          title={person.name}
-          right={<Txt>{money(ledger.spent[person.id] ?? 0, trip.currency)}</Txt>}
-        />
-      ))}
-      <ListRow title="Total" right={<Txt bold>{money(ledger.totalSpent, trip.currency)}</Txt>} />
+      {people.map((person) => {
+        const spent = ledger.spent[person.id] ?? 0;
+        const spentText = money(spent, trip.currency);
+        return (
+          <PersonRow key={person.id} person={person} spokenLabel={`${person.name} spent ${spentText}`}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: space.md }}>
+              <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 100 }}>
+                <Txt lines={2}>{person.name}</Txt>
+              </View>
+              <Txt>{spentText}</Txt>
+            </View>
+            <ShareBar value={spent} largest={largest} />
+          </PersonRow>
+        );
+      })}
     </Card>
   );
 }

@@ -2,13 +2,12 @@ import type { Person } from '@splitrek/core';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, Field, Txt } from '@/components/ui';
+import { Avatar, Button, Field, IconButton, Txt } from '@/components/ui';
 import { removePerson, savePerson } from '@/store/tripStore';
 import { space } from '@/theme';
 
 import { Columns } from './Columns';
 import { ErrorText } from './ErrorText';
-import { IconButton } from './IconButton';
 import { nameError } from './names';
 import { useAction } from './useAction';
 
@@ -40,6 +39,10 @@ export function PersonSetting({ person, otherNames, removalBlock }: PersonSettin
           autoCapitalize="words"
           autoCorrect={false}
           maxLength={40}
+          returnKeyType="done"
+          onSubmitEditing={() => {
+            if (!invalid && !busy) void save();
+          }}
           error={invalid}
         />
         <Columns>
@@ -52,13 +55,15 @@ export function PersonSetting({ person, otherNames, removalBlock }: PersonSettin
   }
   return (
     <View>
-      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        <View style={{ flex: 1 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
+        <Avatar id={person.id} name={person.name} />
+        <View style={{ flex: 1, paddingLeft: space.xs }}>
           <Txt>{person.name}</Txt>
         </View>
-        <IconButton icon="pencil" label={`Rename ${person.name}`} onPress={() => setDraft(person.name)} />
+        <IconButton icon="pencil" color="muted" label={`Rename ${person.name}`} onPress={() => setDraft(person.name)} />
         <IconButton
           icon="trash-outline"
+          color="muted"
           label={`Remove ${person.name}`}
           disabled={busy}
           onPress={() => (removalBlock ? setShowBlock(true) : run(() => removePerson(person)))}

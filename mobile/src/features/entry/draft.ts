@@ -189,8 +189,8 @@ const amountMessage = (currency: Currency, canBeZero: boolean) => {
 function readPayments(rows: PaymentDraft[], whoMessage: string, errors: DraftErrors): Payment[] {
   return rows.map(({ key, personId, amount: text, currency }) => {
     const amount = readAmount(text, currency);
-    if (!personId) errors[errorKey.person(key)] = whoMessage;
     if (!amount) errors[errorKey.amount(key)] = amountMessage(currency, false);
+    if (!personId) errors[errorKey.person(key)] = whoMessage;
     return { personId, amount: amount ?? 0, currency };
   });
 }
@@ -302,6 +302,12 @@ function readBody(draft: Draft, trip: Trip, original: Entry | undefined, errors:
   }
 }
 
+export function errorSummary(errors: DraftErrors): string {
+  const messages = Object.values(errors);
+  if (messages.length < 2) return messages[0] ?? '';
+  return `${messages.length} things to fix above. First: ${messages[0]}`;
+}
+
 const isMixed = (payments: { currency: Currency }[]) => currenciesOf(payments).length > 1;
 
 function problemError(problem: EntryProblem, draft: Draft): [string, string] {
@@ -358,9 +364,9 @@ export function draftToEntry(
     }
   }
   const errors: DraftErrors = {
-    ...(!title && { title: 'Enter a title' }),
-    ...(!isValidDate(entry.date) && { date: 'Enter a real date as YYYY-MM-DD' }),
     ...bodyErrors,
+    ...(!title && { title: 'Say what it was for' }),
+    ...(!isValidDate(entry.date) && { date: 'Choose a date' }),
   };
   return { entry: Object.keys(errors).length === 0 ? entry : null, errors };
 }

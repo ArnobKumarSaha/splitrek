@@ -1,9 +1,11 @@
-import { View } from 'react-native';
+import { useState } from 'react';
 
-import { Button, Field } from '@/components/ui';
-import { space } from '@/theme';
+import { Calendar } from './Calendar';
+import { isValidDate, localToday, shiftDate, shortDate } from './dates';
+import { Group } from './Group';
+import { OptionGrid } from './OptionGrid';
 
-import { isValidDate, shiftDate } from './dates';
+type DateChoice = 'today' | 'yesterday' | 'other';
 
 interface DateFieldProps {
   value: string;
@@ -12,30 +14,33 @@ interface DateFieldProps {
 }
 
 export function DateField({ value, onChange, error }: DateFieldProps) {
-  const canShift = isValidDate(value);
+  const [isOpen, setIsOpen] = useState(false);
+  const today = localToday();
+  const yesterday = shiftDate(today, -1);
+  const isValid = isValidDate(value);
+  const choice = !isValid ? '' : value === today ? 'today' : value === yesterday ? 'yesterday' : 'other';
+  const select = (date: string) => {
+    onChange(date);
+    setIsOpen(false);
+  };
+  const choose = (next: DateChoice) => {
+    if (next === 'other') setIsOpen(!isOpen);
+    else select(next === 'today' ? today : yesterday);
+  };
   return (
-    <View style={{ gap: space.md }}>
-      <Field
-        label="Date (YYYY-MM-DD)"
-        value={value}
-        onChangeText={onChange}
-        maxLength={10}
-        autoCorrect={false}
-        error={error}
+    <Group label="Date" error={error}>
+      <OptionGrid
+        label="Day"
+        columns={3}
+        value={choice}
+        options={[
+          { value: 'today', label: 'Today', icon: 'today' },
+          { value: 'yesterday', label: 'Yesterday', icon: 'arrow-undo' },
+          { value: 'other', label: choice === 'other' ? shortDate(value) : 'Other day', icon: 'calendar' },
+        ]}
+        onChange={choose}
       />
-      <View style={{ flexDirection: 'row', gap: space.sm }}>
-        <View style={{ flex: 1 }}>
-          <Button
-            label="Previous day"
-            kind="secondary"
-            disabled={!canShift}
-            onPress={() => onChange(shiftDate(value, -1))}
-          />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Button label="Next day" kind="secondary" disabled={!canShift} onPress={() => onChange(shiftDate(value, 1))} />
-        </View>
-      </View>
-    </View>
+      {isOpen ? <Calendar value={isValid ? value : today} today={today} onSelect={select} /> : null}
+    </Group>
   );
 }

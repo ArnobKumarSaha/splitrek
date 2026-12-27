@@ -18,7 +18,7 @@ export default function BalancesScreen() {
   const { problems } = balances.ledger;
   return (
     <Screen>
-      <Stack.Screen options={{ title: 'Balances' }} />
+      <Stack.Screen options={{ title: 'Settle up' }} />
       {problems.length > 0 ? (
         <ProblemList
           trip={state.trip}
@@ -27,8 +27,8 @@ export default function BalancesScreen() {
           heading="Fix these before settling up"
         />
       ) : null}
+      {problems.length === 0 ? <SettleUp balances={balances} hasEntries={state.entries.length > 0} /> : null}
       <PeopleBalances balances={balances} />
-      {problems.length === 0 ? <SettleUp balances={balances} /> : null}
       <Spending balances={balances} />
     </Screen>
   );

@@ -1,37 +1,50 @@
 import { useColorScheme } from 'react-native';
 
-const light = {
-  background: '#F6F7F9',
-  surface: '#FFFFFF',
-  border: '#DDE1E6',
-  text: '#15191E',
-  muted: '#5B6470',
-  primary: '#0B6E69',
-  onPrimary: '#FFFFFF',
-  selected: '#D9EFED',
-  positive: '#0A7A3D',
-  negative: '#B3261E',
-  warning: '#FFF3D6',
+import { useThemePreference } from '@/store/themeStore';
+
+const dark = {
+  background: '#000000',
+  surface: '#121517',
+  raised: '#1D2124',
+  border: '#2A2F33',
+  text: '#F4F6F7',
+  muted: '#9DA7B0',
+  primary: '#35D6C3',
+  onPrimary: '#00231F',
+  selected: '#0D3A35',
+  positive: '#5FE095',
+  negative: '#FF8C82',
+  warning: '#33270A',
+  onWarning: '#FFD479',
 };
 
-export type Theme = typeof light;
+export type Theme = typeof dark;
 
-const dark: Theme = {
-  background: '#101316',
-  surface: '#1A1E23',
-  border: '#313840',
-  text: '#F1F3F5',
-  muted: '#A5AFBA',
-  primary: '#5CC9C2',
-  onPrimary: '#06302E',
-  selected: '#1D4845',
-  positive: '#6FD79A',
-  negative: '#FF9A92',
-  warning: '#4A3A12',
+const light: Theme = {
+  background: '#F5F6F8',
+  surface: '#FFFFFF',
+  raised: '#ECEFF2',
+  border: '#DCE1E6',
+  text: '#14181C',
+  muted: '#59636E',
+  primary: '#0B6E69',
+  onPrimary: '#FFFFFF',
+  selected: '#D6EEEB',
+  positive: '#0A7A3D',
+  negative: '#B3261E',
+  warning: '#FFF1CF',
+  onWarning: '#6B4A00',
 };
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24 } as const;
+export const radius = { md: 12, lg: 16, pill: 999 } as const;
+
+export function useIsDark(): boolean {
+  const preference = useThemePreference();
+  const system = useColorScheme();
+  return preference === 'system' ? system !== 'light' : preference === 'dark';
+}
 
 export function useTheme(): Theme {
-  return useColorScheme() === 'dark' ? dark : light;
+  return useIsDark() ? dark : light;
 }

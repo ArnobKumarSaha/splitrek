@@ -2,11 +2,13 @@ import { getDocumentAsync } from 'expo-document-picker';
 import { router, Stack } from 'expo-router';
 import { useState } from 'react';
 
-import { Button, Card, Screen, Txt } from '@/components/ui';
+import { Button, Screen } from '@/components/ui';
 import { parseBackup } from '@/features/backup/backup';
 import type { ParsedBackup } from '@/features/backup/backup';
 import { BackupSummary } from '@/features/backup/BackupSummary';
+import { ImportSteps } from '@/features/backup/ImportSteps';
 import { readPicked } from '@/features/backup/readPicked';
+import { Notice } from '@/features/balances/Notice';
 import { errorText } from '@/features/balances/wording';
 import { importEvents } from '@/store/tripStore';
 
@@ -55,16 +57,12 @@ export default function ImportScreen() {
   return (
     <Screen>
       <Stack.Screen options={{ title: 'Import a trip' }} />
-      <Txt color="muted">Choose a backup file (.json) exported from this app. You can check it before anything is saved.</Txt>
-      {error ? (
-        <Card tone="warning">
-          <Txt variant="heading">Import failed</Txt>
-          <Txt>{error}</Txt>
-        </Card>
-      ) : null}
+      {backup ? null : <ImportSteps />}
+      {error ? <Notice heading="Import failed" text={error} /> : null}
       {backup ? <BackupSummary backup={backup} isSaving={busy === 'save'} onConfirm={() => save(backup)} /> : null}
       <Button
         label={backup || error ? 'Choose another file' : 'Choose backup file'}
+        icon="folder-open-outline"
         kind={backup ? 'secondary' : 'primary'}
         busy={busy === 'pick'}
         disabled={busy !== undefined}

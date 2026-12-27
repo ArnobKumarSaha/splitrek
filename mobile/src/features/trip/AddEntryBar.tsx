@@ -2,8 +2,9 @@ import type { Entry, Id } from '@splitrek/core';
 import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 
-import { Button, Txt } from '@/components/ui';
-import { space, useTheme } from '@/theme';
+import { Button, Icon, Txt } from '@/components/ui';
+import { kindIcons } from '@/lib/icons';
+import { radius, space, useTheme } from '@/theme';
 
 import { Columns } from './Columns';
 import { kindLabels } from './entryText';
@@ -28,19 +29,22 @@ export function AddEntryBar({ tripId }: { tripId: Id }) {
             onPress={() => add(kind)}
             style={({ pressed }) => ({
               minHeight: 44,
-              borderRadius: 10,
-              backgroundColor: theme.selected,
+              flexDirection: 'row',
+              gap: space.xs,
+              borderRadius: radius.md,
+              backgroundColor: theme.raised,
               alignItems: 'center',
               justifyContent: 'center',
               opacity: pressed ? 0.7 : 1,
             })}>
-            <Txt variant="small" bold>
+            <Icon name={kindIcons[kind]} size={18} color="primary" />
+            <Txt variant="small" bold lines={1}>
               {kindLabels[kind]}
             </Txt>
           </Pressable>
         ))}
       </Columns>
-      <Button label="Add expense" onPress={() => add('expense')} />
+      <Button icon="add" label="Add expense" onPress={() => add('expense')} />
     </View>
   );
 }

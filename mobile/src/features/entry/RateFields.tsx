@@ -1,7 +1,7 @@
 import type { Currency, resolveRates, Trip } from '@splitrek/core';
 import { View } from 'react-native';
 
-import { Field, Txt } from '@/components/ui';
+import { NumberField, Txt } from '@/components/ui';
 import { space } from '@/theme';
 
 import { errorKey } from './draft';
@@ -31,12 +31,11 @@ export function RateFields({ currencies, trip, known, values, errors, onChange }
             ? `Without your own rate: ${describeRate(current.rate, currency, trip.currency)} (${sourceText[current.source]})`
             : `This trip has no ${currency} rate yet`}
         </Txt>
-        <Field
+        <NumberField
           label={`${trip.currency} per 1 ${currency}, for this entry only`}
           placeholder="Optional"
           value={values[currency] ?? ''}
           onChangeText={(text) => onChange({ ...values, [currency]: text })}
-          inputMode="decimal"
           error={errors[errorKey.rate(currency)]}
         />
       </View>

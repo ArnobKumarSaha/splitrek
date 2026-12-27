@@ -3,7 +3,8 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
 import { Button, Screen, Txt } from '@/components/ui';
-import { EntryForm, entryKinds } from '@/features/entry/EntryForm';
+import { EntryForm } from '@/features/entry/EntryForm';
+import { kindOptions } from '@/features/entry/kinds';
 import { useTrip } from '@/store/tripStore';
 
 type Params = { tripId: string; entryId: string; kind?: string };
@@ -38,7 +39,7 @@ function EntryLoader({ tripId, entryId, kind }: Params) {
       people={state.people}
       entries={state.entries}
       original={original}
-      initialKind={entryKinds.find((option) => option.value === kind)?.value ?? 'expense'}
+      initialKind={kindOptions.find((option) => option.value === kind)?.value ?? 'expense'}
       onDone={leave}
     />
   );
@@ -49,7 +50,7 @@ function Unavailable({ message, label, onPress }: { message: string; label: stri
     <Screen>
       <Stack.Screen options={{ title: 'Entry' }} />
       <Txt>{message}</Txt>
-      <Button label={label} onPress={onPress} />
+      <Button label={label} icon="arrow-back" onPress={onPress} />
     </Screen>
   );
 }

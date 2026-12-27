@@ -3,9 +3,14 @@ import type { Currency, Entry, Id, LedgerProblem, Minor, Person } from '@splitre
 
 export const money = (amount: Minor, currency: Currency) => `${formatAmount(amount, currency)} ${currency}`;
 
-export function netText(net: Minor, currency: Currency): string {
-  if (net === 0) return 'settled';
-  return `${net > 0 ? 'gets back' : 'owes'} ${money(Math.abs(net), currency)}`;
+export const netWord = (net: Minor) => (net > 0 ? 'gets back' : net < 0 ? 'owes' : 'settled');
+
+export const netText = (net: Minor, currency: Currency) =>
+  net === 0 ? netWord(net) : `${netWord(net)} ${money(Math.abs(net), currency)}`;
+
+export function effectText(effect: Minor, currency: Currency): string {
+  if (effect === 0) return 'no change';
+  return `${effect > 0 ? '+' : '−'}${money(Math.abs(effect), currency)}`;
 }
 
 export const netColor = (net: Minor) => (net > 0 ? 'positive' : net < 0 ? 'negative' : 'muted');

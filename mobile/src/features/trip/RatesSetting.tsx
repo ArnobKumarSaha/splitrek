@@ -2,12 +2,13 @@ import { resolveRates } from '@splitrek/core';
 import type { Entry, Person, Trip } from '@splitrek/core';
 import { useState } from 'react';
 
-import { Button, Card, Txt } from '@/components/ui';
+import { Button, Txt } from '@/components/ui';
 import { fetchMarketRates } from '@/lib/marketRates';
 
 import { foreignCurrencies } from './currencies';
 import { ErrorText } from './ErrorText';
 import { RateSetting } from './RateSetting';
+import { SettingsSection } from './SettingsSection';
 import { updateTrip } from './updateTrip';
 import { useAction } from './useAction';
 
@@ -35,8 +36,7 @@ export function RatesSetting({ trip, people, entries }: { trip: Trip; people: Pe
   };
 
   return (
-    <Card>
-      <Txt variant="heading">Exchange rates</Txt>
+    <SettingsSection icon="swap-horizontal" title="Exchange rates">
       {currencies.length === 0 ? (
         <Txt color="muted">Everything is in {trip.currency}, so no rates are needed.</Txt>
       ) : (
@@ -47,11 +47,11 @@ export function RatesSetting({ trip, people, entries }: { trip: Trip; people: Pe
           {currencies.map((currency) => (
             <RateSetting key={`${trip.currency}-${currency}`} trip={trip} currency={currency} effective={rates[currency]} />
           ))}
-          <Button label="Fetch market rates" busy={busy} onPress={fetchRates} />
+          <Button kind="secondary" icon="cloud-download-outline" label="Fetch market rates" busy={busy} onPress={fetchRates} />
           {message ? <Txt variant="small">{message}</Txt> : null}
           <ErrorText message={error} />
         </>
       )}
-    </Card>
+    </SettingsSection>
   );
 }

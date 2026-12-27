@@ -13,7 +13,7 @@ export function RemoveTripSetting({ trip }: { trip: Trip }) {
   const [confirming, setConfirming] = useState(false);
   const { busy, error, run } = useAction();
   if (!confirming) {
-    return <Button kind="danger" label="Remove trip from this device" onPress={() => setConfirming(true)} />;
+    return <Button kind="danger" icon="trash-outline" label="Remove trip from this device" onPress={() => setConfirming(true)} />;
   }
   const remove = () =>
     run(async () => {
@@ -26,6 +26,7 @@ export function RemoveTripSetting({ trip }: { trip: Trip }) {
       <Txt>All its people and entries are deleted from this device. Without a backup file, you cannot get them back.</Txt>
       <Button
         kind="secondary"
+        icon="share-outline"
         label="Export a backup first"
         onPress={() => router.push({ pathname: '/trip/[tripId]/export', params: { tripId: trip.id } })}
       />

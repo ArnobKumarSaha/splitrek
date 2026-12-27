@@ -1,12 +1,14 @@
 import { computeLedger } from '@splitrek/core';
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 
-import { Button, Card, Screen, Txt } from '@/components/ui';
+import { Screen, Txt } from '@/components/ui';
 import { AddEntryBar } from '@/features/trip/AddEntryBar';
+import { AvatarStack } from '@/features/trip/AvatarStack';
 import { BalanceSummary } from '@/features/trip/BalanceSummary';
-import { Columns } from '@/features/trip/Columns';
+import { EmptyState } from '@/features/trip/EmptyState';
 import { EntryList } from '@/features/trip/EntryList';
 import { ProblemsCard } from '@/features/trip/ProblemsCard';
+import { TripHeaderActions } from '@/features/trip/TripHeaderActions';
 import { TripNotFound } from '@/features/trip/TripNotFound';
 import { useTrip } from '@/store/tripStore';
 
@@ -17,26 +19,25 @@ export default function TripScreen() {
 
   const { trip, people, entries } = state;
   const ledger = computeLedger(trip, people, entries);
-  const params = { tripId };
   return (
     <Screen footer={<AddEntryBar tripId={tripId} />}>
-      <Stack.Screen options={{ title: trip.name }} />
-      <BalanceSummary trip={trip} people={people} ledger={ledger} />
-      <Columns>
-        <Button kind="secondary" label="Balances" onPress={() => router.push({ pathname: '/trip/[tripId]/balances', params })} />
-        <Button kind="secondary" label="Export" onPress={() => router.push({ pathname: '/trip/[tripId]/export', params })} />
-        <Button kind="secondary" label="Settings" onPress={() => router.push({ pathname: '/trip/[tripId]/settings', params })} />
-      </Columns>
-      <ProblemsCard tripId={tripId} entries={entries} problems={ledger.problems} />
+      <Stack.Screen options={{ title: trip.name, headerRight: () => <TripHeaderActions tripId={tripId} /> }} />
       {entries.length === 0 ? (
-        <Card>
-          <Txt variant="heading">No entries yet</Txt>
-          <Txt color="muted">
-            Add the first expense, or log cash handed over between people and money exchanged into another currency.
+        <EmptyState icon="receipt" title="Add your first expense">
+          <AvatarStack people={people} />
+          <Txt color="muted" align="center">
+            Enter what was bought, who paid and who shared it. You will see here who owes what.
           </Txt>
-        </Card>
+          <Txt variant="small" color="muted" align="center">
+            Transfer: cash given to a friend. Exchange: money changed to another currency. Refund: money that came back.
+          </Txt>
+        </EmptyState>
       ) : (
-        <EntryList tripId={tripId} people={people} entries={entries} />
+        <>
+          <BalanceSummary trip={trip} people={people} ledger={ledger} />
+          <ProblemsCard tripId={tripId} entries={entries} problems={ledger.problems} />
+          <EntryList trip={trip} people={people} entries={entries} shares={ledger.shares} />
+        </>
       )}
     </Screen>
   );

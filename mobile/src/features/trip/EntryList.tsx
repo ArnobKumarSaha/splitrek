@@ -1,41 +1,57 @@
-import type { Entry, Id, Person } from '@splitrek/core';
+import type { Entry, Ledger, Person, Trip } from '@splitrek/core';
 import { router } from 'expo-router';
 import { View } from 'react-native';
 
-import { Card, ListRow, Txt } from '@/components/ui';
+import { Card, IconBadge, ListRow, Txt } from '@/components/ui';
+import { entryIcon } from '@/lib/icons';
 import { space } from '@/theme';
 
-import { dayLabel, entryAmounts, entryPeopleText, entryTitle, nameLookup } from './entryText';
+import { dayLabel, groupByDay } from './days';
+import { entryAmounts, entryPeopleText, entryTitle, money, nameLookup } from './entryText';
 
-function groupByDay(entries: Entry[]): [string, Entry[]][] {
-  const days = new Map<string, Entry[]>();
-  for (const entry of [...entries].reverse()) days.set(entry.date, [...(days.get(entry.date) ?? []), entry]);
-  return [...days];
+interface EntryListProps {
+  trip: Trip;
+  people: Person[];
+  entries: Entry[];
+  shares: Ledger['shares'];
 }
 
-export function EntryList({ tripId, people, entries }: { tripId: Id; people: Person[]; entries: Entry[] }) {
+export function EntryList({ trip, people, entries, shares }: EntryListProps) {
   const nameOf = nameLookup(people);
-  return groupByDay(entries).map(([date, dayEntries]) => (
-    <View key={date} style={{ gap: space.sm }}>
-      <Txt variant="small" color="muted" bold>
-        {dayLabel(date)}
-      </Txt>
+  return groupByDay(entries, shares).map((day) => (
+    <View key={day.date} style={{ gap: space.sm }}>
+      <View
+        style={{
+          flexDirection: 'row',
+          flexWrap: 'wrap',
+          justifyContent: 'space-between',
+          columnGap: space.md,
+          paddingHorizontal: space.xs,
+        }}>
+        <View accessibilityRole="header">
+          <Txt bold>{dayLabel(day.date)}</Txt>
+        </View>
+        {day.spent === undefined ? null : <Txt color="muted">{money(day.spent, trip.currency)} spent</Txt>}
+      </View>
       <Card>
-        {dayEntries.map((entry) => (
+        {day.entries.map((entry) => (
           <ListRow
             key={entry.id}
             title={entryTitle(entry)}
             subtitle={entryPeopleText(entry, nameOf)}
+            left={<IconBadge name={entryIcon(entry)} />}
             right={
-              <View>
+              <View style={{ maxWidth: '45%' }}>
                 {entryAmounts(entry).map((text) => (
-                  <Txt key={text} align="right">
+                  <Txt key={text} align="right" bold>
                     {text}
                   </Txt>
                 ))}
               </View>
             }
-            onPress={() => router.push({ pathname: '/trip/[tripId]/entry/[entryId]', params: { tripId, entryId: entry.id } })}
+            onPress={() =>
+              router.push({ pathname: '/trip/[tripId]/entry/[entryId]', params: { tripId: trip.id, entryId: entry.id } })
+            }
           />
         ))}
       </Card>
